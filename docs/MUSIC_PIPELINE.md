@@ -1,9 +1,9 @@
 # Music & soundscape strategy
 
-**Status: decided and partially implemented (2026-12-01).** The owner changed the
-original "no AI-generated music" rule and approved a mixed library: licensed
-Pixabay recordings plus original tracks generated with Treblo. Fifteen of the
-eighteen slots are bundled; see [`../public/audio/CREDITS.md`](../public/audio/CREDITS.md).
+**Status: decided and implemented (2026-12-01).** The owner changed the original
+"no AI-generated music" rule and approved a mixed library: licensed Pixabay
+recordings plus original tracks generated with Treblo. All eighteen slots are
+bundled; see [`../public/audio/CREDITS.md`](../public/audio/CREDITS.md).
 
 The original brief for Beyond the Panels said:
 

@@ -57,13 +57,13 @@ UI assets are used.
   questions send the image once and then use a page digest.
 - Sound Dimension is player-first: a single now-playing/mixer card, six large
   ambience panels with original vector art, compact presets and a separate mixer
-  sheet. Audio is bundled: 11 music tracks and 4 ambience layers (Pixabay +
-  Treblo), compressed to 160/128 kbps and credited in
-  `public/audio/CREDITS.md`; the three empty slots show Demo and never fake
-  playback.
-- Audio: complete engine/UI. Eleven music tracks and four ambience layers are
-  committed (~48 MB total); `audio-working/` keeps the uncompressed originals and
-  the unused candidates (gitignored).
+  sheet. Audio is bundled and complete: 12 music tracks and 6 ambience layers
+  (Pixabay + Treblo), compressed to 160/128 kbps and credited in
+  `public/audio/CREDITS.md`; a slot still shows Demo if its file is missing or
+  fails to load.
+- Audio: complete engine/UI. All 18 slots are committed (~55 MB total);
+  `audio-working/` keeps the uncompressed originals and the unused candidates
+  (gitignored).
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
   the client for immediate feedback; 32 unit tests pass.
@@ -489,9 +489,9 @@ global rate-limit behaviour.
 
 Priority order:
 
-1. Finish the audio library: fill `comedy-starlight-farce`, `ambience-fire` and
-   `ambience-city`, then audit loops, gain consistency and a real crossfade
-   between two full-length tracks on headphones and phone speakers.
+1. Audit the audio library: loops, gain consistency and a real crossfade between
+   two full-length tracks on headphones and phone speakers; swap any track that
+   does not sit under dialogue.
 2. Push the pending local commits (unified Watcher, UI simplification, README/app
    links, bundled audio) with GitHub Desktop so Pages serves the latest frontend;
    the Worker is already live with the compact translation prompt and reuse logic.
@@ -536,8 +536,8 @@ Priority order:
   persisted.
 - Only one active page is analysed at a time; up to 8 pages can be queued and
   translated sequentially for glossary consistency.
-- Sound: 15 of 18 slots are bundled; `comedy-starlight-farce`, `ambience-fire`
-  and `ambience-city` stay Demo until a suitable file is added.
+- Sound: all 18 slots are bundled; a slot drops to Demo only if its file is
+  missing or fails to load.
 - Spoiler leak detection is regex-based and deliberately conservative; it may
   occasionally redact a benign sentence. A redacted answer falls back to visible
   observations when possible.

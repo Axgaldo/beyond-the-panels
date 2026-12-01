@@ -9,10 +9,9 @@
 > the in-app library, but they cannot be committed or redistributed with the
 > project unless you own the rights.
 
-The app currently bundles **15 of 18 slots**: 11 music tracks and 4 ambience
-layers (see [`CREDITS.md`](CREDITS.md)). The remaining three — `comedy-starlight-farce`,
-`ambience-fire` and `ambience-city` — fall back to the Demo state until a suitable
-file is added.
+The app bundles **all 18 slots**: 12 music tracks and 6 ambience layers (see
+[`CREDITS.md`](CREDITS.md)). A slot only falls back to Demo if its file is
+missing or fails to load.
 
 ## Two ways to add audio
 

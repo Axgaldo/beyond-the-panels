@@ -31,7 +31,7 @@ and duration. Keep this file in sync when a slot changes.
 | `mystery-signal-unknown` | `fronbondi_skegs-amb-asylum-escapee-pulsing-and-haunting-ambient-background-526048.mp3` | fronbondi_skegs | Asylum Escapee (pulsing and haunting ambient background) | Pixabay | 1:21 |
 | `adventure-vector-prime` | `geoffharvey-superhero-to-the-rescue-330945.mp3` | geoffharvey | Superhero to the Rescue | Pixabay | 2:26 |
 | `adventure-long-way-home` | `audioknap-heroic-conquest-414043.mp3` | audioknap | Heroic Conquest | Pixabay | 3:12 |
-| `comedy-starlight-farce` | — | — | **empty, falls back to Demo** | — | — |
+| `comedy-starlight-farce` | `atlasaudio-comedy-background-617558.mp3` | atlasaudio | Comedy Background | Pixabay | 2:08 |
 
 ## Ambience slots
 
@@ -41,12 +41,12 @@ and duration. Keep this file in sync when a slot changes.
 | `ambience-wind` | `fronbondi_skegs-field-howling-winds-outside-shaking-windows-field-scary-632808.mp3` | fronbondi_skegs | Howling Winds Outside Shaking Windows | Pixabay | 3:23 |
 | `ambience-forest` | `audiopapkin-forest-ambience-296528.mp3` | audiopapkin | Forest Ambience | Pixabay | 3:32 |
 | `ambience-space` | `fronbondi_skegs-drone-unsettling-feeling-creepy-ambient-background-527676.mp3` | fronbondi_skegs | Drone — Unsettling Feeling | Pixabay | 1:41 |
-| `ambience-fire` | — | — | **empty, falls back to Demo** (the available file has piano) | — | — |
-| `ambience-city` | — | — | **empty, falls back to Demo** | — | — |
+| `ambience-fire` | `soundreality-fire-crackling-sound-499636.mp3` | soundreality | Fire Crackling Sound | Pixabay | 1:20 |
+| `ambience-city` | `cliffordjohnson-city-above-far-ambience-car-479129.mp3` | cliffordjohnson | City Above — Far Ambience (Car) | Pixabay | 3:50 |
 
 ## Not bundled (kept in `audio-working/`)
 
-Available as spares or for the empty slots:
+Available as spares:
 
 - Heroic Treblo spares: `Assemble the Heroes` (2:10), `Victory at Hand` (3:28),
   `Echoes of the Forgotten Realm` (3:20), `Shattered Memories` (2:56).
@@ -59,5 +59,8 @@ Available as spares or for the empty slots:
   loop and the two spaghetti-western cues.
 - Bird, cricket and crow recordings — one-shot nature sounds, not beds. Useful
   later as an optional layer.
+- Later `audio-raw/` uploads not used: `echoes_of_lumen` (0:44) and `nastelbom`
+  (1:07) comedy cues — too short; `sspsurvival-birds-in-the-forest-wind-noise-of-leaves`
+  (0:54) — short; `cosmic-scapes-soothing-brown-noise` (10:00) — not a soundtrack.
 - `juliush-crackling-fireplace-and-soft-piano-music` — good fire but with piano;
   set aside so it does not fight the music track.
