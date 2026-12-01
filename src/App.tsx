@@ -10,21 +10,21 @@ import { Sigil } from '@/components/Sigil'
 import { ToastViewport } from '@/components/ToastViewport'
 import { useAudioStore } from '@/audio/store'
 import { usePrefsStore } from '@/store/prefs'
+import { useI18n } from '@/i18n'
 
 const HomePage = lazy(() => import('@/pages/HomePage'))
 const SoundPage = lazy(() => import('@/pages/SoundPage'))
-const WatcherHomePage = lazy(() => import('@/pages/WatcherHomePage'))
-const QuickTranslatePage = lazy(() => import('@/pages/QuickTranslatePage'))
-const AskWatcherPage = lazy(() => import('@/pages/AskWatcherPage'))
+const WatcherPage = lazy(() => import('@/pages/WatcherPage'))
 const ReadingPage = lazy(() => import('@/pages/ReadingPage'))
 const UsagePage = lazy(() => import('@/pages/UsagePage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 
 function PageLoader() {
+  const { t } = useI18n()
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-mist">
       <Sigil size={52} animated />
-      <span className="eyebrow animate-pulse-soft">OPENING THE PANELS</span>
+      <span className="eyebrow animate-pulse-soft">{t('common.loading')}</span>
     </div>
   )
 }
@@ -65,9 +65,9 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/sound" element={<SoundPage />} />
-                <Route path="/watcher" element={<WatcherHomePage />} />
-                <Route path="/watcher/translate" element={<QuickTranslatePage />} />
-                <Route path="/watcher/ask" element={<AskWatcherPage />} />
+                <Route path="/watcher" element={<WatcherPage initialMode="translate" />} />
+                <Route path="/watcher/translate" element={<WatcherPage initialMode="translate" />} />
+                <Route path="/watcher/ask" element={<WatcherPage initialMode="ask" />} />
                 <Route path="/reading" element={<ReadingPage />} />
                 <Route path="/usage" element={<UsagePage />} />
                 <Route path="/settings" element={<SettingsPage />} />

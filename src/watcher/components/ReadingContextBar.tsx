@@ -29,7 +29,9 @@ export function ReadingContextBar({ session }: { session: ReadingSession }) {
           )}
           <span className="shrink-0 text-mist/35">·</span>
           <span className="shrink-0 text-mist/55">
-            {t('home.sessionPages', { count: session.pageCount })}
+            {session.pageCount === 1
+              ? t('common.pageOne')
+              : t('common.pagesCount', { count: session.pageCount })}
           </span>
         </div>
       </div>

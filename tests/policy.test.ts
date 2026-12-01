@@ -313,6 +313,24 @@ describe('translation normalisation', () => {
   it('ignores non-object output', () => {
     expect(normalizeTranslation('nope', 'en', [])).toBeNull()
   })
+
+  it('normalises the compact Quick translation shape', () => {
+    const result = normalizeTranslation(
+      {
+        sourceLanguage: 'English',
+        bubbles: [
+          { order: 1, kind: 'speech', original: 'Logan!', translation: '¡Logan!' },
+        ],
+        terminology: [{ source: 'Logan', target: 'Logan', kind: 'character' }],
+      },
+      'es',
+      [],
+    )
+    expect(result?.readingDirection).toBe('ltr')
+    expect(result?.confidence).toBe('medium')
+    expect(result?.characters).toContain('Logan')
+    expect(result?.bubbles).toHaveLength(1)
+  })
 })
 
 describe('image validation', () => {

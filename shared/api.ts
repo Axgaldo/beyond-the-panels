@@ -30,6 +30,7 @@ export interface TranslateResponseBody {
     model: string
     policy: 'translation-only'
     imageBytes: number
+    timings: { serverMs: number; inferenceMs: number }
   }
 }
 
@@ -54,6 +55,7 @@ export interface AskResponseBody {
     model: string
     usedImage: boolean
     usedTranslation: boolean
+    timings: { serverMs: number; inferenceMs: number }
   }
 }
 

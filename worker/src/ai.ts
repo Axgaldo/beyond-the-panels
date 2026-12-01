@@ -15,6 +15,8 @@ export interface VisionRunResult {
   completionTokens: number
   neurons: number
   estimated: boolean
+  /** Wall-clock time spent inside the Workers AI call. */
+  inferenceMs: number
 }
 
 /**
@@ -36,6 +38,7 @@ export async function runVision(env: Env, input: VisionRunInput): Promise<Vision
   if (input.image) basePayload.image = input.image
 
   let response: unknown
+  const inferenceStarted = Date.now()
 
   try {
     // No response_format: Llama 3.2 Vision ignores JSON schemas for replies of
@@ -45,6 +48,7 @@ export async function runVision(env: Env, input: VisionRunInput): Promise<Vision
   } catch (error) {
     throw mapAiError(error)
   }
+  const inferenceMs = Date.now() - inferenceStarted
 
   const record = (response ?? {}) as Record<string, unknown>
   const text = responseToText(record.response ?? record.result)
@@ -69,6 +73,7 @@ export async function runVision(env: Env, input: VisionRunInput): Promise<Vision
     completionTokens,
     neurons: estimateNeurons(promptTokens, completionTokens),
     estimated,
+    inferenceMs,
   }
 }
 

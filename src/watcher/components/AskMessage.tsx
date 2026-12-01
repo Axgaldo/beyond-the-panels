@@ -2,7 +2,6 @@ import { ChevronDown, ScanEye, ShieldCheck, Sparkles, UserRound } from 'lucide-r
 import { Link } from 'react-router-dom'
 import { useI18n } from '@/i18n'
 import type { ChatMessage } from '../chatTypes'
-import { usePageImageUrl } from '../usePageImageUrl'
 import { Sigil } from '@/components/Sigil'
 import { GateCard } from './GateCard'
 
@@ -24,20 +23,11 @@ export function AskMessageView({
   onRephrase?: () => void
 }) {
   const { t } = useI18n()
-  const imageUrl = usePageImageUrl(message.imageId)
 
   if (message.role === 'user') {
     return (
       <div className="flex justify-end gap-2.5">
         <div className="max-w-[88%] sm:max-w-[78%]">
-          {imageUrl && (
-            <img
-              src={imageUrl}
-              alt={t('ask.imageAttached')}
-              className="mb-2 ml-auto max-h-56 rounded-xl border border-line object-contain"
-              loading="lazy"
-            />
-          )}
           {message.translation && (
             <div className="mb-1.5 flex justify-end">
               <span className="chip chip-violet !py-0.5 !text-[8.5px]">{t('ask.translationReused')}</span>
@@ -49,7 +39,7 @@ export function AskMessageView({
             </p>
           </div>
         </div>
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-violet-300/25 bg-violet-400/10 text-violet-100">
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line/60 bg-white/[0.04] text-mist">
           <UserRound size={13} />
         </span>
       </div>

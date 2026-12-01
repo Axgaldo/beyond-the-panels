@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -162,7 +163,6 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={t('brand.kicker')}
         title={t('settings.title')}
         description={t('settings.subtitle')}
         actions={
@@ -559,6 +559,14 @@ export default function SettingsPage() {
             <Check size={10} />
             {t('settings.dataHint')} {t('reading.savedLocally')}
           </p>
+          <Link
+            to="/usage"
+            className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-semibold text-mist/50 hover:text-comic-yellow"
+          >
+            <Activity size={10} />
+            {t('nav.usage')}
+            <span aria-hidden="true">→</span>
+          </Link>
         </section>
 
         <section className="panel rounded-[26px] p-5 sm:p-6 xl:col-span-2">

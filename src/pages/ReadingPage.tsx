@@ -189,7 +189,6 @@ export default function ReadingPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={t('brand.kicker')}
         title={t('reading.title')}
         description={t('reading.subtitle')}
         actions={

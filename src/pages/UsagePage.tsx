@@ -67,7 +67,6 @@ export default function UsagePage() {
   return (
     <div>
       <PageHeader
-        eyebrow={t('brand.kicker')}
         title={t('usage.title')}
         description={t('usage.subtitle')}
         actions={

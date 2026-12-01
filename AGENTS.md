@@ -18,9 +18,12 @@ they read Marvel comics. It has two experiences and one hard promise:
    reading progress, and never reveals events beyond what the reader has
    confirmed. This is enforced by backend gates, not only by a prompt.
 
-The visual language is an original cosmic-multiverse aesthetic (deep space,
-violet/cyan/magenta gradients, an eye-like sigil). It is not a dashboard and not
-a generic chatbot. No Marvel artwork, logos or copyrighted UI assets are used.
+The visual language is a **clean comic / multiverse** system: deep ink background,
+soft 1px panel outlines, restrained halftone-free surfaces, Bangers display type
+and yellow/pink accents. The Watcher carries the cosmic dimension (eye sigil,
+indigo surface, speech-bubble cards); the rest of the app stays quiet. It is not
+a dashboard and not a generic chatbot. No Marvel artwork, logos or copyrighted
+UI assets are used.
 
 ## 2. Status at a glance
 
@@ -35,20 +38,28 @@ a generic chatbot. No Marvel artwork, logos or copyrighted UI assets are used.
   `https://axgaldo.github.io` plus local dev (`ALLOW_GITHUB_PAGES=false`).
   `wrangler deploy` and `/v1/health` verified; live translation and Ask requests
   have been exercised against the real model.
-- Latest local changes (Worker parser/guard/usage fixes plus the ink-and-halftone
-  visual redesign) are **committed locally but not pushed**; the developer pushes
-  with GitHub Desktop. Pages currently serves the previous commit until that push;
-  the Worker itself is already live with the latest backend.
-- Visual direction: original **ink + halftone comic** system (Bangers + Inter,
-  flat colour, thick borders, hard offset shadows), large colour-coded ambience
-  tiles with original vector art, desktop top navigation and a compact mobile
-  bottom bar. The Watcher lives in a distinct cosmic "zone" with speech-bubble
-  translation cards. No Marvel artwork, characters or logos are used.
+- Latest local changes (unified Watcher workspace, simplified layout, compact
+  translation prompt, selective image reuse and timing instrumentation) are
+  **committed locally but not pushed**; the developer pushes with GitHub Desktop.
+  Pages currently serves the previous commit until that push; the Worker is
+  already live with the latest backend.
+- Visual direction: flat comic minimalism. Soft 1px panel borders, 16–18px radii,
+  no textures, no sunbursts, no stacked decorations. Bangers is used only for
+  display headings; Inter handles all UI. Yellow and pink are the only loud
+  accents.
+- The Watcher is now **one workspace**, not two assistants. A page is added once;
+  Translate and Ask are two modes over the same image, translation and session.
+  Text questions reuse the translation without re-sending the image; visual
+  questions send the image once and then use a page digest.
+- Sound Dimension is player-first: a single now-playing/mixer card, six large
+  ambience panels with original vector art, compact presets and a separate mixer
+  sheet. No audio files are bundled yet, so the UI explicitly labels the Demo
+  library and never pretends to play missing audio.
 - Audio: complete engine/UI; **no bundled music or ambience files yet**. Local
   files can be assigned per slot and are stored in IndexedDB.
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
-  the client for immediate feedback; 31 unit tests pass.
+  the client for immediate feedback; 32 unit tests pass.
 - Documentation: this file + `README.md` + `public/audio/README.md`.
 - Visual reference: `docs/reference/space-reference.jfif` is a mood board only;
   it is not loaded by the app and no Marvel artwork is used.
@@ -121,10 +132,9 @@ src/
     image.ts                   Client resize/compress/hash, IndexedDB image cache
     translationCache.ts        Narrow translation cache (image + target language)
     chatStorage.ts             Per-session chat history in IndexedDB
-    handoff.ts                 Quick Translate → Ask bridge (sessionStorage)
     components/                TranslationView, AskMessage, GateCard, context bar
     errors.ts                  API error → i18n key
-  pages/                       Home, Sound, Watcher home, Quick, Ask, Reading, Usage, Settings
+  pages/                       Home, Sound, unified Watcher, Reading, Usage, Settings
   store/                       prefs, sessions, usage, toasts
   i18n/                        Flat EN/ES dictionaries + provider
   lib/db.ts                    Dexie schema
@@ -198,62 +208,56 @@ The client never calls Cloudflare directly. The Worker has **no secret**; it
 uses the `AI` binding. CORS is an origin allowlist (localhost + optionally any
 `*.github.io`). API responses are `no-store`.
 
-### 6.3 Quick Translate
+### 6.3 Unified Watcher workspace
 
-- Accepts up to 8 images; compresses client-side (long edge 1700 px, JPEG quality
-  ladder) targeting ≤ ~2.15 MB, then hashes (SHA-256) and stores in IndexedDB.
-- Processes pages sequentially using the active reading session so the glossary
-  and character names grow page by page. The server merges/uses the glossary in
-  the prompt.
-- Translation prompt is **translation-only**: no narrative analysis, no lore.
-- Live measurements: the vision model reports usage itself; a 900×1300 test page
-  consumed ~6,900 prompt tokens and ~40 neurons. `IMAGE_TOKEN_ESTIMATE` is 6,000
-  only as a fallback when usage is absent.
+`src/pages/WatcherPage.tsx` replaces the old separate Quick/Ask pages. `/watcher`,
+`/watcher/translate` and `/watcher/ask` all render this one workspace (the last two
+only choose the initial mode). A photograph is the entry point:
+
+- The user adds one page (up to 8 in a small page strip), then switches between
+  **Translate** and **Ask** tabs over the same `PageItem`.
+- Each page holds its image id, compressed data URL, object URL, translation,
+  usage, cache flag and error state. Switching modes never clears the other.
+- The page image, translation and per-page chat are shared. Chat messages carry
+  `imageId`; the UI filters them to the active page, so switching pages does not
+  leak another page’s conversation.
+- Translate first or ask first both work. If a translation exists, the Ask request
+  uses a compact translation summary for text questions; visual questions
+  (`who`, `face`, `expression`, `costume`, `object`, `symbol`, `color`, `panel`,
+  `image`, etc.) send the image once and then use a page digest.
+- “New conversation” clears only the active page’s chat; it never deletes the
+  translation or corpus context.
+
+### 6.4 Translation performance and Ask
+
+- Client compression: long edge 1700 px, JPEG quality ladder, target ≤ ~2.15 MB;
+  the prepared blob is hashed (SHA-256), stored in IndexedDB and reused for both
+  modes. Measured test images were 87–137 KB and the network delta was ~0.2 s.
+- **Measured bottleneck:** the same page at 1700, 1400 and 1200 px produced
+  **exactly 7,038 prompt tokens** and ~12.8–15.5 s of inference. Workers AI
+  normalises the image token budget, so lowering resolution does not reduce
+  latency; keep 1700 px for lettering legibility.
+- The compact Quick prompt (bubbles + terminology only) produced 6,672 prompt
+  tokens, 281 output tokens and ~12.4 s on a six-bubble test page. Most time is
+  model inference, not upload or client compression.
+- **Streaming was investigated:** first token emerged after ~6 s. Because Quick
+  returns one structured JSON document, streaming would only show partial JSON
+  until the document is complete, adds fragile incremental parsing and does not
+  make the finished translation arrive sooner. It is not enabled; keep a reliable
+  structured response and optimise reuse instead.
+- **Reuse policy:** text questions against an existing translation send no image;
+  visual questions send it once; follow-ups send a digest. This avoids a full
+  ~7k-token vision pass for the common “what does this caption mean?” case.
+- Translation cache key is image hash + target language. Repeated pages (including
+  across reloads) are instant and spend no tokens.
 - If the model ignores the JSON instruction and replies in prose, the Worker makes
-  a **text-only repair call** to convert that transcription to the required JSON.
-  This costs far less than re-sending the image and avoids a failed page.
-- Cache key: image hash + target language. A cached page spends no tokens. The
-  glossary is stored on the record for reference but is not part of the key, so a
-  page can still be reused after its own terms were merged into the session.
-- Result view preserves ordering, bubble kind, original/translation, confidence,
-  notes and terminology. Users can delete wrong glossary/character entries.
-- “Ask The Watcher about this page” stores a handoff (sessionStorage) with the
-  image id + full translation and navigates to Ask. The image and translation
-  are already on-device; the user is not asked to upload again.
-
-### 6.4 Ask The Watcher
-
-- Auto-creates an empty reading session if none exists.
-- Request policy: the first question with a page sends the compressed image once
-  plus the translation summary (when coming from Quick Translate). Later
-  questions send **no image**: they send a compact `pageDigest` built from the
-  previous answer’s observations/identifications, plus the same translation
-  summary where useful. Chat history is capped at the last 4 text turns. This is
-  the main token-control mechanism.
-- The client mirrors `evaluateAskGate` for instant localized gate cards (no
-  network/no tokens). The server evaluates it again before inference.
-- Future-spoiler questions are refused **even if** the session is “extended”. The
-  reveal level only controls context/identification, never future events.
-- Answers render:
-  - the prose answer;
-  - a basis chip (observed / identified / unconfirmed);
-  - collapsible literal observations;
-  - identifications with confidence;
-  - spoiler-risk warning;
-  - follow-up/suggested questions;
-  - per-answer estimated neurons.
-- **Watcher visual zone:** Watcher routes are wrapped in `.watcher-zone` (deep
-  indigo, cosmic eye, halftone stars). Translation lines are rendered as original
-  comic speech bubbles (yellow caption boxes, red sound effects, dashed thought
-  bubbles); the greeting is a small comic cover, not a dashboard.
-- **Ask output format:** this model ignores JSON schemas for longer answers, so the
-  prompt requests labelled blocks (`ANSWER:`, `OBSERVATIONS:`, `IDENTIFICATIONS:`,
-  `BASIS:`, `SPOILER_RISK:`, `FOLLOW_UP:`, `SUGGESTED_QUESTIONS:`). The parser
-  accepts markdown and underscore variants and synthesises an answer from
-  observations when the model omits `ANSWER`. Do not reintroduce
-  `response_format` for this model; it degraded output during live testing.
-- Chat history is persisted per session in IndexedDB (`chats`). “New
-  conversation” clears the chat but not the reading session.
+  a text-only repair call to convert it; this is cheaper than re-sending the image.
+- Ask output uses labelled blocks (`ANSWER:`, `OBSERVATIONS:`, …) because Llama
+  ignores JSON schemas for long answers. The parser accepts markdown/underscore
+  variants and synthesises an answer from observations when `ANSWER` is missing.
+  Do not reintroduce `response_format` for this model.
+- Client and Worker expose timings: `meta.timings.inferenceMs/serverMs`, plus
+  image preparation/bytes in the browser console (`[watcher] … timing`).
 
 ### 6.5 Reading sessions & reveal levels
 
@@ -395,20 +399,24 @@ Do not generate music with AI. Do not remove the licensing requirement.
 - Use the existing design tokens/classes (`.panel`, `.btn`, `.chip`, `.field`,
   `.eyebrow`, `.audio-range`, `.ambience-tile`, `.speech-bubble`, `.watcher-zone`,
   `.comic-kicker`, etc.) before inventing new CSS.
-- **Visual system:** ink-and-halftone comic. Bangers for display, Inter for body.
-  Flat fills, 2px borders, hard 4–7px offset shadows, halftone texture, no
-  glassmorphism, no soft glows, no large gradient washes. Use comic red/yellow/
-  blue accents and the per-ambience colours.
+- **Visual system:** flat comic minimalism. Bangers only for display headings,
+  Inter for UI. Soft 1px borders, 16–18px radii, no textures, halftones, sunbursts
+  or hard offset shadows. Yellow and pink are the only loud accents; other colour
+  comes from the ambience artwork.
 - **Navigation:** desktop top bar (Sound / Watcher / Reading); mobile bottom bar
-  with short labels (Home / Sound / Translate / Ask / Reading); settings and usage
-  live as compact header icons. Do not reintroduce the 248px sidebar.
-- **Layout:** mobile first. Large ambience tiles; controls in the mixer bottom
-  sheet or modals; avoid permanent dashboards of small controls.
+  with four short tabs (Home / Sound / Watcher / Reading). Settings is a single
+  header icon; the neuron counter lives in Settings → Usage, not in the header.
+  Do not reintroduce the 248px sidebar, separate Quick/Ask tabs or usage chip.
+- **Layout:** mobile first. One player-first Sound layout; controls in the mixer
+  bottom sheet or modals; no dashboard of stats. The Watcher is one workspace:
+  page first, then Translate/Ask on the same page.
+- **Demo honesty:** no bundled audio exists yet. The UI marks demo tracks/layers
+  and opens the audio library instead of pretending to play missing files.
 - **Original art only:** ambience backgrounds are generated vector art in
   `public/images/ambience` via `npm run art`. Never add Marvel artwork, character
   art, logos or copied UI assets.
-- **Watcher:** keep the cosmic multiverse zone distinct from the ink-comic rest of
-  the app; translations and chat use speech-bubble language.
+- **Watcher:** keep the cosmic multiverse cues (eye sigil, indigo, pink) while the
+  rest of the app stays quiet; translations and chat use speech-bubble language.
 - Use `notify()` for short feedback; avoid blocking alerts. Destructive actions
   use the `Modal` component.
 - Preserve hash routing unless you also add GitHub Pages SPA fallback support.
@@ -416,7 +424,7 @@ Do not generate music with AI. Do not remove the licensing requirement.
 
 ## 12. Tests & manual verification done
 
-Automated (`npm test`, 31 tests): future-spoiler gates (EN/ES), vague
+Automated (`npm test`, 32 tests): future-spoiler gates (EN/ES), vague
 “about to happen” gate, context/progress gate, page-only gate, digest acceptance,
 output redaction, future-tease redaction with observation fallback, identification
 removal, malformed model output, labelled-prose parsing, future follow-up
@@ -424,56 +432,48 @@ filtering, glossary consistency, session sanitisation, translation normalisation
 image signature validation, catalogue integrity, EN/ES key parity, pricing math.
 
 Manual runtime checks (local browser):
-- App shell/route rendering, no console errors.
-- Fixed the `useSyncExternalStore` infinite loop from an unstable usage selector.
-- Audio: assigned local WAV files to music + ambience; verified playback, gain
-  ramping, simultaneous layers, persisted mix after reload, resume banner, and
-  **continued playback across route navigation**; verified missing-file states.
-- Quick Translate: image compression/queue/error states/cache hit/no-backend flow;
-  mocked Worker response verified translation rendering, glossary merge, usage
-  recording, and cached reuse with zero new requests.
-- Quick → Ask handoff: banner, image reused, translation summary attached; first
-  Ask request includes image once; follow-up request contains **no image** and a
-  page digest.
-- Ask: needs-image gate, future-spoiler refusal, no-backend error, mock answer
-  rendering with observations/identifications/basis.
-- Reading: create/edit session, explicit position confirmation, reveal level
-  change, fact confirmation, persistence in localStorage.
-- Settings: backend URL save, connection success/failure, storage stats, audio
-  library.
-- Usage page rendering/estimate copy.
-- Visual pass: desktop 1280, tablet 820 and mobile 390 screenshots; checked no
-  horizontal overflow on all eight routes at 390 and no overflow at tablet; fixed
-  the Settings install row, the Ask context strip and the Quick Translate result
-  order on mobile; verified the mixer bottom sheet and the speech-bubble
-  translation view.
-- Quick Translate / Ask mobile UX: composer remains visible without scrolling;
-  bottom nav uses short labels and never covers the composer on the initial view.
+- App shell, compact home, player-first Sound and unified Watcher at mobile 390,
+  tablet and desktop widths; no horizontal overflow on the main routes.
+- Audio: assigned local WAV files previously to verify playback, gain ramping,
+  persisted mix, resume banner and playback across route navigation. With no files
+  bundled, the current UI shows an explicit Demo library and never plays missing
+  audio.
+- Unified Watcher (mocked backend): add page → translate → Ask; switching modes
+  keeps the image, translation and chat. Request bodies verified:
+  - text question after translation: **no image**, translation summary present;
+  - visual question ("Who is this?"): image + translation summary;
+  - next follow-up: no image, page digest present.
+- Translation cache hit returns the saved result with no new request.
+- Reading session, Settings, Usage and audio library still render and work.
 - `wrangler deploy` and `/v1/health` succeed on the live Worker.
+
+Performance measurements (2026-12-01, live model):
+- Same six-bubble page at 1700, 1400 and 1200 px: all **7,038 prompt tokens**,
+  287 completion tokens, 12.8–15.5 s; upload was ~0.2 s and files 87–137 KB.
+  Workers AI normalises the vision token budget, so resolution is not the lever.
+- Compact Quick prompt: 6,672 prompt tokens, 281 completion tokens, ~12.4 s.
+- Streaming test: first token after ~6 s; the completed structured JSON still
+  requires the full generation. Streaming is intentionally not enabled.
+- Selective reuse eliminates a full vision call for text questions after a
+  translation; this is the meaningful perceived-speed improvement.
 
 Live end-to-end verification (2026-12-01):
 - Meta licence accepted; model `@cf/meta/llama-3.2-11b-vision-instruct` responds.
-- Real translation of a generated 900×1300 comic page returned two ordered
-  bubbles, ~40 neurons, reported usage; no bad speaker/character entries after
-  normalisation.
-- Real Ask returned structured observations and a basis; a text-only follow-up
-  with a page digest returned no image and ~17 neurons.
-- Future-facing questions and answers are gated/redacted; a speculative
-  “about to unfold” answer was removed and replaced with observed details.
-- GitHub Pages deployment #2 succeeded with `VITE_WATCHER_API_URL` baked in;
-  Settings shows “Connected”; a two-page Quick Translate run completed on the
-  published site (76 neurons) and the Quick → Ask handoff answered in production.
+- Real translation returned six ordered bubbles; real Ask returned labelled
+  observations/basis; future-facing output is gated/redacted.
+- GitHub Pages deployment #2 succeeded with `VITE_WATCHER_API_URL` baked in.
 
-Not verified: real audio crossfade between two full-length licensed tracks,
-iOS/Safari PWA installation, screen-reader pass, visual regression screenshots,
-live Cloudflare global rate-limit behaviour.
+Not verified: real audio crossfade between two licensed tracks, iOS/Safari PWA
+installation, screen-reader pass, visual regression screenshots, live Cloudflare
+global rate-limit behaviour.
 
 ## 13. Outstanding / next steps
 
 Priority order:
 
-1. Push the pending local commit (Worker parser/guard/usage fixes) with GitHub
-   Desktop so Pages serves the latest frontend; the Worker is already live.
+1. Push the pending local commit (unified Watcher + simplified UI + performance
+   instrumentation) with GitHub Desktop so Pages serves the latest frontend; the
+   Worker is already live with the compact translation prompt and reuse logic.
 2. Evaluate model quality. Llama 3.2 11B is economical but occasionally
    hallucinates expressions/characters and makes grammar errors. If quality is
    insufficient, A/B test `@cf/meta/llama-4-scout-17b-16e-instruct` or
@@ -481,11 +481,14 @@ Priority order:
    redeploying; re-check JSON behaviour and neuron cost. Keep the spoiler gates.
 3. Add the licensed audio library and credits; audit loops/gain consistency and
    verify a real music crossfade with two full-length tracks. Listen on headphones
-   and phone speakers, then tune preset gains.
-4. Add explicit copyright/licence metadata for audio and a simple in-app credits
-   section (optional).
+   and phone speakers, then tune preset gains. Remove Demo labels per slot as real
+   files become available.
+4. If perceived speed is still a problem, prototype streaming with a tolerant
+   incremental JSON parser behind a flag; do not replace the reliable structured
+   path without measuring completion quality.
 5. Consider `README` screenshots once the final visual pass is done.
-6. Consider an export/import for reading sessions (JSON) — not requested yet.
+6. Consider persisting the current Watcher page across reloads (image id) and an
+   export/import for reading sessions (JSON) — not requested yet.
 7. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
    globally accurate limits if usage grows; current limiter is per isolate.
 
@@ -502,10 +505,20 @@ Priority order:
 - Worker rate limits are in-memory per isolate; not a global quota.
 - The Worker has no database by design, so it cannot deduplicate images or store
   server-side translations. Reuse is client-side (IndexedDB).
-- The first Ask request after Quick Translate sends the image once more (needed
-  for visual reasoning). The user never re-uploads and the page is not
-  re-translated. Follow-ups send no image.
-- Only one image per Ask turn (Quick Translate supports queues).
+- Llama 3.2 11B inference takes ~12–15 s per page; vision tokens are fixed
+  regardless of image resolution. Streaming is not enabled because a structured
+  translation only becomes useful when the JSON is complete.
+- The first Ask after a translation sends the image once **only when the question
+  needs visual evidence**; text questions reuse the translation. Visual follow-ups
+  use a page digest. This heuristic is not perfect; a text question that actually
+  needs a visual detail may get a translation-only answer.
+- The Watcher page/queue is not persisted across a full reload (translations remain
+  in IndexedDB and can be regenerated as cache hits). Chat and reading sessions are
+  persisted.
+- Only one active page is analysed at a time; up to 8 pages can be queued and
+  translated sequentially for glossary consistency.
+- Sound has no bundled audio yet; Demo controls intentionally do not play missing
+  files.
 - Spoiler leak detection is regex-based and deliberately conservative; it may
   occasionally redact a benign sentence. A redacted answer falls back to visible
   observations when possible.
@@ -529,11 +542,24 @@ Priority order:
 - **Local audio assignment first**: the brief's audio library is not available
   yet; the app must still be fully usable and testable, so files can be attached
   from the device without committing them.
-- **Ink-and-halftone redesign**: the first cosmic-glow dashboard was replaced by
-  an original comic language (Bangers, flat colour, hard shadows, halftone, large
-  panels). The multiverse theme is now concentrated in The Watcher.
+- **Initial comic redesign**: the first cosmic-glow dashboard was replaced by an
+  original comic language (Bangers, flat colour, large panels). The multiverse
+  theme is concentrated in The Watcher.
+- **Clean comic pass**: the halftone/sunburst/hard-shadow layer was later removed
+  per user feedback. Soft borders, flat surfaces and reduced copy are now the
+  default; Bangers is reserved for display headings.
+- **Unified Watcher**: separate Quick/Ask products were merged into one page-first
+  workspace sharing image, translation, chat and session. This directly satisfies
+  the “one assistant” requirement.
+- **Selective image reuse**: after a translation, text questions do not resend the
+  page; visual questions send it once and then use a digest. This is the main
+  latency win available without changing the model.
+- **Compact Quick prompt**: translation-only output (bubbles + terminology) reduces
+  prompt/output overhead without losing reading order in tested pages.
+- **Demo audio**: with no assets bundled, slots are labelled Demo and controls open
+  the local library; never fake playback.
 - **Top nav + mobile bottom bar**: the old 248px sidebar consumed space and felt
-  like a dashboard. Desktop uses a slim top bar; mobile uses five short tabs.
+  like a dashboard. Desktop uses a slim top bar; mobile uses four short tabs.
 - **Mixer as a bottom sheet**: keeps the Sound page focused on big ambience panels
   and makes volume controls available from the persistent player.
 - **Original vector ambience art**: AI image generation was unavailable and stock

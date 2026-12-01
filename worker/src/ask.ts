@@ -17,6 +17,7 @@ export async function handleAsk(
   env: Env,
   body: AskRequestBody,
 ): Promise<AskResponseBody> {
+  const started = Date.now()
   const question = sanitizeUserText(typeof body.question === 'string' ? body.question : '')
   if (!question) {
     throw new HttpError(400, 'empty_question', 'Ask a question about the page first.')
@@ -61,6 +62,7 @@ export async function handleAsk(
         model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
         usedImage: false,
         usedTranslation: Boolean(translationSummary),
+        timings: { serverMs: 0, inferenceMs: 0 },
       },
     }
   }
@@ -111,6 +113,7 @@ export async function handleAsk(
       model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
       usedImage: Boolean(image),
       usedTranslation: Boolean(translationSummary),
+      timings: { serverMs: Date.now() - started, inferenceMs: run.inferenceMs },
     },
   }
 }

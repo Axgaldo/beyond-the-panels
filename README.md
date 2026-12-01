@@ -27,22 +27,27 @@ spoilers.
 
 ### The Watcher
 
-- **Quick Translate**: photograph up to eight pages, detect and translate the
-  dialogue in reading order, keep character names and terms consistent across
-  pages, and reuse translations locally without spending tokens twice.
-- **Ask The Watcher**: ask about identities, dialogue, expressions, symbols,
-  references and relationships visible in a page. Every answer separates what is
-  **observed** from what is merely **identified**, and flags uncertainty.
-- Move from a translated page to Ask with one click; the photograph and
-  translation are already on-device.
+One assistant, one workspace: photograph a page, then either **Translate** it or
+**Ask** about it. Both modes share the same photograph, translation, conversation
+and reading context. You can translate first and ask later, or ask first and
+translate afterwards, without re-uploading the page.
+
+- **Translate**: fast, economical page translation with ordered speech bubbles,
+  consistent names and a local cache.
+- **Ask**: questions about identities, dialogue, expressions, symbols, references
+  and relationships visible in the page. Answers separate what is **observed** from
+  what is merely **identified**.
+- Spoiler protection and confirmed reading progress remain enforced by the Worker
+  and the client gate.
 
 ### Design
 
-An original **ink-and-halftone comic** language: Bangers display type, flat colour,
-thick borders and hard offset shadows. Sound Dimension uses six large colour-coded
-ambience panels with original vector art; The Watcher lives in a distinct cosmic
-zone with speech-bubble translations. No Marvel artwork, characters or logos are
-used. The mixer opens as a mobile-friendly bottom sheet.
+A restrained comic identity: deep ink background, soft card outlines, Bangers
+display type and yellow/pink accents. Sound Dimension uses a player-first layout,
+six large colour-coded ambience panels with original vector art and a bottom-sheet
+mixer. The Watcher keeps the cosmic eye and speech-bubble language. No Marvel
+artwork, characters or logos are used. Audio files are not bundled yet, so the
+interface clearly marks demo slots instead of pretending to play them.
 
 ### The spoiler promise
 

@@ -27,6 +27,7 @@ export async function handleTranslate(
   env: Env,
   body: TranslateRequestBody,
 ): Promise<{ response: TranslateResponseBody; image: ValidatedImage }> {
+  const started = Date.now()
   const targetLanguage = body.targetLanguage
   if (!TRANSLATION_LANGUAGES.includes(targetLanguage)) {
     throw new HttpError(400, 'invalid_target_language', 'Unsupported target language.')
@@ -59,6 +60,7 @@ export async function handleTranslate(
   let promptTokens = run.promptTokens
   let completionTokens = run.completionTokens
   let estimated = run.estimated
+  let inferenceMs = run.inferenceMs
 
   // Llama sometimes answers in prose despite the JSON instructions. A cheap
   // text-only repair pass is far better than making the user re-upload (and
@@ -77,6 +79,7 @@ export async function handleTranslate(
       promptTokens += repair.promptTokens
       completionTokens += repair.completionTokens
       estimated = estimated || repair.estimated
+      inferenceMs += repair.inferenceMs
     } catch {
       // Keep the original invalid-output error below.
     }
@@ -102,6 +105,7 @@ export async function handleTranslate(
         model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
         policy: 'translation-only',
         imageBytes: image.bytes,
+        timings: { serverMs: Date.now() - started, inferenceMs },
       },
     },
     image,
@@ -155,16 +159,17 @@ export function normalizeTranslation(
       .filter((entry) => entry.source && entry.target),
   ).filter(
     (entry) =>
+      entry.source.trim().length >= 3 &&
       entry.source.length <= 60 &&
       !/[.!?]$/.test(entry.source) &&
       entry.target.length <= 80,
   )
 
   const characters = mergeCharacters(
-    [],
     (Array.isArray(value.characters) ? value.characters : []).filter(
       (item): item is string => typeof item === 'string',
     ),
+    terminology.filter((entry) => entry.kind === 'character').map((entry) => entry.source),
   ).filter((name) => isPlausibleCharacter(name, bubbleText))
 
   const confidence =

@@ -3,7 +3,6 @@ import {
   Check,
   Cloud,
   Copy,
-  Languages,
   MessageCircle,
   Quote,
   Signpost,
@@ -59,19 +58,12 @@ export function TranslationView({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="chip chip-cyan">
-          <Languages size={10} />
+        <span className="chip">
           {result.sourceLanguage} → {result.targetLanguage.toUpperCase()}
-        </span>
-        <span className="chip !text-[9px]">
-          {result.readingDirection === 'rtl' ? t('quick.orderRtl') : t('quick.orderLtr')}
-        </span>
-        <span className="chip !text-[9px]">
-          {t('quick.confidence')}: {t(`common.${result.confidence}` as never)}
         </span>
         {cached && (
           <span className="chip chip-violet" title={t('quick.cachedHint')}>
-            {t('quick.cached')}
+            {t('watcher.cached')}
           </span>
         )}
         <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={() => void copyAll()}>
@@ -129,65 +121,72 @@ export function TranslationView({
       )}
 
       {(glossary.length > 0 || characters.length > 0) && (
-        <div className="mt-5 rounded-2xl border border-line/60 bg-white/[0.015] p-3.5">
-          {characters.length > 0 && (
-            <div>
-              <p className="eyebrow">{t('quick.characterNames')}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {characters.map((name) => (
-                  <span
-                    key={name}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200/20 bg-cyan-200/[0.06] px-2.5 py-1 text-[10.5px] text-cyan-100"
-                  >
-                    {name}
-                    {onRemoveCharacter && (
-                      <button
-                        type="button"
-                        onClick={() => onRemoveCharacter(name)}
-                        className="text-cyan-100/50 transition-colors hover:text-rose-200"
-                        aria-label={`${t('common.remove')} ${name}`}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
+        <details className="mt-4 rounded-xl border border-line/50 bg-white/[0.015] px-3 py-2.5">
+          <summary className="cursor-pointer text-[10px] font-semibold uppercase tracking-[0.1em] text-mist/55">
+            {t('quick.glossary')}
+            {characters.length > 0 ? ` · ${characters.length}` : ''}
+            {glossary.length > 0 ? ` · ${glossary.length}` : ''}
+          </summary>
+          <div className="pt-3">
+            {characters.length > 0 && (
+              <div>
+                <p className="eyebrow">{t('quick.characterNames')}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {characters.map((name) => (
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line/60 px-2.5 py-1 text-[10px] text-cyan-100/80"
+                    >
+                      {name}
+                      {onRemoveCharacter && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveCharacter(name)}
+                          className="text-cyan-100/40 transition-colors hover:text-rose-200"
+                          aria-label={`${t('common.remove')} ${name}`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {glossary.length > 0 && (
-            <div className={characters.length > 0 ? 'mt-4' : ''}>
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <p className="eyebrow">{t('quick.glossary')}</p>
-                <p className="text-[10px] text-mist/45">{t('quick.glossaryHint')}</p>
+            {glossary.length > 0 && (
+              <div className={characters.length > 0 ? 'mt-3' : ''}>
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <p className="eyebrow">{t('quick.glossary')}</p>
+                  <p className="text-[9px] text-mist/35">{t('quick.glossaryHint')}</p>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {glossary.slice(0, 18).map((entry) => (
+                    <span
+                      key={`${entry.source}-${entry.target}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-line/60 px-2.5 py-1 text-[10px] text-violet-100/80"
+                      title={`${entry.source} → ${entry.target}`}
+                    >
+                      <span className="text-mist/55">{entry.source}</span>
+                      <span className="text-violet-200/40">→</span>
+                      <span>{entry.target}</span>
+                      {onRemoveTerm && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveTerm(entry.source)}
+                          className="ml-0.5 text-violet-100/35 transition-colors hover:text-rose-200"
+                          aria-label={`${t('common.remove')} ${entry.source}`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {glossary.slice(0, 18).map((entry) => (
-                  <span
-                    key={`${entry.source}-${entry.target}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-violet-300/20 bg-violet-300/[0.07] px-2.5 py-1 text-[10.5px] text-violet-100/90"
-                    title={`${entry.source} → ${entry.target}`}
-                  >
-                    <span className="text-mist/60">{entry.source}</span>
-                    <span className="text-violet-200/50">→</span>
-                    <span>{entry.target}</span>
-                    {onRemoveTerm && (
-                      <button
-                        type="button"
-                        onClick={() => onRemoveTerm(entry.source)}
-                        className="ml-0.5 text-violet-100/40 transition-colors hover:text-rose-200"
-                        aria-label={`${t('common.remove')} ${entry.source}`}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </details>
       )}
     </div>
   )

@@ -73,7 +73,7 @@ export function MixerSheet() {
           <div>
             <p className="comic-kicker">
               <SlidersHorizontal size={10} />
-              MIX
+              {t('sound.mixerHeading')}
             </p>
             <h2 className="mt-2 font-display text-2xl text-star">{t('sound.mixerHeading')}</h2>
             <p className="mt-0.5 text-[10.5px] text-mist/60">{t('sound.mixerIntro')}</p>
