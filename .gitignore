@@ -44,3 +44,6 @@ public/audio/ambience/*.wav
 public/audio/ambience/*.webm
 public/audio/ambience/*.aac
 public/audio/ambience/*.flac
+
+# Wrangler dry-run bundles
+**/.wrangler-dryrun/
