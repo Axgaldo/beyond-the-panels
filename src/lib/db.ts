@@ -1,0 +1,91 @@
+import Dexie, { type EntityTable } from 'dexie'
+import type { TranslationResult, UsageEstimate } from '@shared/types'
+import type { ChatMessage } from '@/watcher/chatTypes'
+
+export interface PageImageRecord {
+  id: string
+  blob: Blob
+  width: number
+  height: number
+  bytes: number
+  createdAt: number
+}
+
+export interface TranslationRecord {
+  id: string
+  imageId: string
+  targetLanguage: string
+  /** Hash of the glossary used, so a changed glossary invalidates the cache. */
+  glossaryKey: string
+  result: TranslationResult
+  usage: UsageEstimate
+  createdAt: number
+}
+
+export interface AudioAssetRecord {
+  trackId: string
+  blob: Blob
+  name: string
+  type: string
+  size: number
+  updatedAt: number
+}
+
+export interface ChatRecord {
+  id: string
+  sessionId: string
+  messages: ChatMessage[]
+  updatedAt: number
+}
+
+class BeyondDatabase extends Dexie {
+  images!: EntityTable<PageImageRecord, 'id'>
+  translations!: EntityTable<TranslationRecord, 'id'>
+  audioAssets!: EntityTable<AudioAssetRecord, 'trackId'>
+  chats!: EntityTable<ChatRecord, 'id'>
+
+  constructor() {
+    super('beyond-the-panels')
+    this.version(1).stores({
+      images: 'id, createdAt',
+      translations: 'id, imageId, targetLanguage, createdAt',
+      audioAssets: 'trackId, updatedAt',
+      chats: 'id, sessionId, updatedAt',
+    })
+  }
+}
+
+let database: BeyondDatabase | null = null
+let databaseUnavailable = false
+
+export function getDb(): BeyondDatabase | null {
+  if (databaseUnavailable) return null
+  if (!database) {
+    try {
+      database = new BeyondDatabase()
+    } catch {
+      databaseUnavailable = true
+      return null
+    }
+  }
+  return database
+}
+
+export function isStorageAvailable(): boolean {
+  try {
+    return typeof indexedDB !== 'undefined' && !databaseUnavailable
+  } catch {
+    return false
+  }
+}
+
+export async function clearAllLocalData(): Promise<void> {
+  const db = getDb()
+  if (!db) return
+  await Promise.all([
+    db.images.clear(),
+    db.translations.clear(),
+    db.audioAssets.clear(),
+    db.chats.clear(),
+  ])
+}

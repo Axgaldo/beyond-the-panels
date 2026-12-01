@@ -1,0 +1,115 @@
+import { fileURLToPath, URL } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+import { VitePWA } from 'vite-plugin-pwa'
+
+/**
+ * `VITE_BASE` is injected by the GitHub Pages workflow
+ * (e.g. "/beyond-the-panels/"). Locally it defaults to "/".
+ */
+const base = process.env.VITE_BASE ?? '/'
+
+export default defineConfig({
+  base,
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
+    },
+  },
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: null,
+      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        id: './',
+        name: 'Beyond the Panels',
+        short_name: 'Beyond',
+        description:
+          'A cosmic reading companion: ambient soundscapes for comics and a spoiler-safe multimodal Watcher.',
+        lang: 'en',
+        dir: 'ltr',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        display_override: ['window-controls-overlay', 'standalone'],
+        orientation: 'any',
+        background_color: '#05030f',
+        theme_color: '#05030f',
+        categories: ['books', 'entertainment', 'music'],
+        icons: [
+          {
+            src: 'icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icons/maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+        shortcuts: [
+          {
+            name: 'Quick Translate',
+            short_name: 'Translate',
+            url: './#/watcher/translate',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
+          },
+          {
+            name: 'Sound Dimension',
+            short_name: 'Sound',
+            url: './#/sound',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
+          },
+        ],
+      },
+      workbox: {
+        // App shell + hashed assets only. Audio files are intentionally NOT
+        // precached: they can be large and are streamed on demand.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['audio/**'],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/v1\//],
+        runtimeCaching: [
+          {
+            // PWA manifest/icon freshness, never API responses.
+            urlPattern: ({ url }) => url.pathname.includes('/icons/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'btp-icons',
+              expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+        ],
+      },
+      devOptions: {
+        enabled: false,
+      },
+    }),
+  ],
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+  },
+  test: {
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+  },
+})

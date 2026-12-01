@@ -1,0 +1,469 @@
+import {
+  APP_LIMITS,
+  REVEAL_LEVELS,
+  type EstablishedFact,
+  type GlossaryEntry,
+  type ReadingSession,
+  type RevealLevel,
+  type SpoilerGate,
+  type WatcherAnswer,
+  type WatcherIdentification,
+} from './types'
+
+/**
+ * Spoiler policy — the non-negotiable core of The Watcher.
+ *
+ * These rules run on the server before and after inference. A system prompt is
+ * helpful but insufficient: questions that require narrative context the user
+ * has not confirmed never reach the model, and model output is sanitised before
+ * it is returned to the client.
+ */
+
+const FUTURE_SPOILER_PATTERNS: RegExp[] = [
+  /\bwhat\s+(?:happens|will\s+happen|happened)\s+(?:next|later|after)\b/i,
+  /\bnext\s+(?:issue|chapter|volume|page|comic)\b/i,
+  /\b(?:the\s+)?(?:ending|finale|final\s+issue)\b/i,
+  /\b(?:does|do|will|did)\s+\w[\w' -]{0,40}\s+(?:die|survive|win|lose|return|betray|kill)\b/i,
+  /\bwho\s+(?:dies|kills|wins|loses|betrays|survives)\b/i,
+  /\b(?:death|dies|murder|betrayal|traitor|reveal|twist)\s+(?:of|in|is|was)\b/i,
+  /\b(?:secret\s+identity|unmasked|true\s+identity|real\s+identity)\b/i,
+  /\bspoiler/i,
+  /\b(?:future|upcoming)\s+(?:events|issues|plot|story|arc)\b/i,
+  /\bqué\s+(?:pasa|ocurre|pasará|ocurre\s+después)\s+(?:después|luego|más\s+adelante)\b/i,
+  /\b(?:siguiente|próximo)\s+(?:n[uú]mero|cap[ií]tulo|volumen|p[aá]gina|c[oó]mic)\b/i,
+  /\b(?:el\s+)?(?:final|desenlace|n[uú]mero\s+final)\b/i,
+  /\b(?:muere|morirá|sobrevive|gana|pierde|traiciona|mata)\b/i,
+  /\bqui[eé]n\s+(?:muere|mata|gana|pierde|traiciona|sobrevive)\b/i,
+  /\b(?:muerte|traici[oó]n|traidor|revelaci[oó]n|giro)\s+(?:de|en|es|fue)\b/i,
+  /\b(?:identidad\s+secreta|identidad\s+real|enmascarado)\b/i,
+  /\besp[oó]iler\b/i,
+]
+
+const CONTEXT_REQUIRING_PATTERNS: RegExp[] = [
+  /\bwhat\s+(?:happened|led)\s+(?:before|earlier|previously)\b/i,
+  /\b(?:before|earlier|previously)\s+(?:in|during)\s+(?:the|this)\s+(?:story|arc|run|series|issue)\b/i,
+  /\b(?:backstory|origin\s+story|prior\s+events|previous\s+issues?)\b/i,
+  /\bwhy\s+(?:did|does|is|are)\s+(?:they|he|she|this|that)\b/i,
+  /\bwhat\s+(?:is|was)\s+their\s+(?:relationship|history)\b/i,
+  /\bhow\s+did\s+(?:they|he|she)\s+(?:get|become|end\s+up)\b/i,
+  /\bqu[eé]\s+(?:pas[oó]|ocurri[oó]|llev[oó])\s+(?:antes|anteriormente)\b/i,
+  /\b(?:antes|previamente)\s+(?:en|durante)\s+(?:esta|la)\s+(?:historia|saga|serie|etapa)\b/i,
+  /\b(?:trasfondo|historia\s+de\s+origen|eventos\s+previos|n[uú]meros\s+anteriores)\b/i,
+  /\bpor\s+qu[eé]\s+(?:lo|la|le|les|hicieron|hizo|pas[oó])\b/i,
+  /\bcu[aá]l\s+es\s+(?:su|vuestra)\s+(?:relaci[oó]n|historia)\b/i,
+]
+
+const FUTURE_ANSWER_PATTERNS: RegExp[] = [
+  ...FUTURE_SPOILER_PATTERNS,
+  /\bwill\s+(?:eventually|soon|later)\b/i,
+  /\bin\s+(?:a|the)\s+later\s+(?:issue|story|arc)\b/i,
+  /\b(?:later|eventually)\s+(?:in\s+the\s+story|on)\b/i,
+  /\bm[aá]s\s+adelante\s+en\s+la\s+historia\b/i,
+]
+
+export function sanitizeUserText(input: string, maxChars: number = APP_LIMITS.maxQuestionChars): string {
+  return input
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .replace(/\s{3,}/g, '  ')
+    .trim()
+    .slice(0, maxChars)
+}
+
+export function hasConfirmedProgress(session: ReadingSession): boolean {
+  return Boolean(
+    session.confirmed.at &&
+      (session.confirmed.series ||
+        session.confirmed.issue ||
+        session.confirmed.page ||
+        session.confirmed.throughNote),
+  )
+}
+
+export function asksAboutFuture(question: string): boolean {
+  return FUTURE_SPOILER_PATTERNS.some((pattern) => pattern.test(question))
+}
+
+export function requiresEstablishedContext(question: string): boolean {
+  return CONTEXT_REQUIRING_PATTERNS.some((pattern) => pattern.test(question))
+}
+
+export function answerLeaksFuture(text: string): boolean {
+  return FUTURE_ANSWER_PATTERNS.some((pattern) => pattern.test(text))
+}
+
+/**
+ * Pre-inference gate. This is deliberately conservative: when in doubt, the
+ * Watcher asks instead of assuming.
+ */
+export function evaluateAskGate(input: {
+  question: string
+  hasImage: boolean
+  hasTranslation: boolean
+  hasEstablishedPage?: boolean
+  session: ReadingSession
+}): SpoilerGate {
+  const question = sanitizeUserText(input.question)
+
+  if (!question) {
+    return { decision: 'clarify', reason: 'empty-question', code: 'ask-empty', requiredAction: 'rephrase' }
+  }
+
+  if (!input.hasImage && !input.hasTranslation && !input.hasEstablishedPage) {
+    return {
+      decision: 'clarify',
+      reason: 'needs-image',
+      code: 'ask-needs-image',
+      requiredAction: 'provide-image',
+    }
+  }
+
+  // Future/plot questions are refractory: no setting unlocks future events.
+  // The user can still ask for terminology, context of the current page, etc.
+  if (asksAboutFuture(question)) {
+    return {
+      decision: 'refuse',
+      reason: 'future-spoiler',
+      code: 'ask-future-blocked',
+    }
+  }
+
+  // Narrative context that is not visible requires a confirmed reading position.
+  // We never infer progress from a character or series identification.
+  if (requiresEstablishedContext(question) && !hasConfirmedProgress(input.session)) {
+    return {
+      decision: 'clarify',
+      reason: 'needs-progress-confirmation',
+      code: 'ask-confirm-progress',
+      requiredAction: 'confirm-progress',
+    }
+  }
+
+  if (input.session.revealLevel === 'page-only' && requiresEstablishedContext(question)) {
+    return {
+      decision: 'clarify',
+      reason: 'ambiguous-context',
+      code: 'ask-page-only-context',
+      requiredAction: 'rephrase',
+    }
+  }
+
+  return { decision: 'answer', reason: 'ok' }
+}
+
+/**
+ * Post-inference guard. Even a correct prompt can leak; we inspect structured
+ * output and redact sentences that talk about events beyond the page.
+ */
+export function guardWatcherAnswer(
+  answer: WatcherAnswer,
+  context: { session: ReadingSession; question: string },
+): { answer: WatcherAnswer; gate: SpoilerGate } {
+  const { session, question } = context
+
+  // Defensive: if the model ignored the pre-gate, block again.
+  if (asksAboutFuture(question)) {
+    return {
+      answer: safeRefusal(),
+      gate: { decision: 'refuse', reason: 'future-spoiler', code: 'ask-future-blocked' },
+    }
+  }
+
+  const sanitized: WatcherAnswer = {
+    ...answer,
+    answer: sanitizeUserText(answer.answer, 2400),
+    observations: answer.observations.map((o) => sanitizeUserText(o, 320)).slice(0, 8),
+    identifications: answer.identifications
+      .map((i) => ({
+        claim: sanitizeUserText(i.claim, 200),
+        confidence: i.confidence,
+      }))
+      .filter((i) => i.claim.length > 0)
+      .slice(0, 6),
+    followUp: answer.followUp ? sanitizeUserText(answer.followUp, 240) : undefined,
+    suggestedQuestions: (answer.suggestedQuestions ?? [])
+      .map((q) => sanitizeUserText(q, 160))
+      .filter(Boolean)
+      .slice(0, 3),
+  }
+
+  const combined = [sanitized.answer, ...sanitized.observations, ...sanitized.identifications.map((i) => i.claim)].join(' ')
+  const leaks = answerLeaksFuture(combined)
+
+  if (leaks) {
+    sanitized.answer = redactSentences(sanitized.answer)
+    sanitized.observations = sanitized.observations.filter((o) => !answerLeaksFuture(o))
+    sanitized.spoilerRisk = 'high'
+    sanitized.identifications = []
+    if (!sanitized.answer) {
+      return {
+        answer: safeRefusal(),
+        gate: { decision: 'refuse', reason: 'future-spoiler', code: 'ask-guard-redacted' },
+      }
+    }
+    return {
+      answer: {
+        ...sanitized,
+        followUp:
+          sanitized.followUp ??
+          'Some details were withheld because they could reveal events beyond the page you shared.',
+      },
+      gate: { decision: 'answer', reason: 'ok', code: 'ask-guard-redacted' },
+    }
+  }
+
+  // `page-only` mode removes unconfirmed identifications to keep the answer
+  // strictly anchored to what is observable.
+  if (session.revealLevel === 'page-only') {
+    sanitized.identifications = []
+    if (sanitized.basis !== 'observed') {
+      sanitized.basis = 'observed'
+    }
+  }
+
+  // Model-declared "high" risk with an otherwise clean answer is downgraded by
+  // removing identifications, not by pretending the risk does not exist.
+  if (answer.spoilerRisk === 'high') {
+    sanitized.identifications = []
+    sanitized.spoilerRisk = 'high'
+  }
+
+  return { answer: sanitized, gate: { decision: 'answer', reason: 'ok' } }
+}
+
+function redactSentences(text: string): string {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !answerLeaksFuture(sentence))
+    .join(' ')
+    .trim()
+}
+
+export function safeRefusal(): WatcherAnswer {
+  return {
+    answer:
+      'I will not go beyond the pages you have shared. Tell me where you are in the story — issue and page — and I can help with what you have already read.',
+    observations: [],
+    identifications: [],
+    basis: 'observed',
+    spoilerRisk: 'none',
+    followUp: 'You can also ask about what is visible in this page: expressions, dialogue, objects or layout.',
+    suggestedQuestions: [],
+  }
+}
+
+/** Validate/normalise the model output before the guard runs. */
+export function parseWatcherAnswer(raw: unknown): WatcherAnswer | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const answer = typeof value.answer === 'string' ? value.answer.trim() : ''
+  if (!answer) return null
+
+  const observations = Array.isArray(value.observations)
+    ? value.observations.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : []
+  const identifications: WatcherIdentification[] = Array.isArray(value.identifications)
+    ? value.identifications
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => ({
+          claim: typeof item.claim === 'string' ? item.claim.trim() : '',
+          confidence: toConfidence(item.confidence),
+        }))
+        .filter((item) => item.claim.length > 0)
+    : []
+
+  const basis: WatcherAnswer['basis'] =
+    value.basis === 'observed' || value.basis === 'identified' || value.basis === 'unconfirmed'
+      ? value.basis
+      : 'identified'
+  const spoilerRisk: WatcherAnswer['spoilerRisk'] =
+    value.spoilerRisk === 'none' || value.spoilerRisk === 'possible' || value.spoilerRisk === 'high'
+      ? value.spoilerRisk
+      : 'possible'
+
+  const suggestedQuestions = Array.isArray(value.suggestedQuestions)
+    ? value.suggestedQuestions.filter((item): item is string => typeof item === 'string').slice(0, 3)
+    : []
+
+  return {
+    answer,
+    observations: observations.slice(0, 8),
+    identifications: identifications.slice(0, 6),
+    basis,
+    spoilerRisk,
+    followUp: typeof value.followUp === 'string' && value.followUp.trim() ? value.followUp.trim() : undefined,
+    suggestedQuestions,
+  }
+}
+
+const MAX_GLOSSARY = APP_LIMITS.maxGlossaryEntries
+const MAX_CHARACTERS = APP_LIMITS.maxCharacters
+const MAX_FACTS = APP_LIMITS.maxFacts
+
+export function normalizeTerm(term: string): string {
+  return term
+    .toLocaleLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function toConfidence(value: unknown): 'high' | 'medium' | 'low' {
+  return value === 'high' || value === 'medium' || value === 'low' ? value : 'low'
+}
+
+function toGlossaryKind(value: unknown): GlossaryEntry['kind'] {
+  return value === 'character' || value === 'place' || value === 'term' ? value : 'term'
+}
+
+/**
+ * Merge terminology across consecutive pages. Existing translations win so the
+ * same character keeps the same name from page to page.
+ */
+export function mergeGlossary(
+  existing: readonly GlossaryEntry[],
+  incoming: readonly GlossaryEntry[],
+): GlossaryEntry[] {
+  const merged = new Map<string, GlossaryEntry>()
+
+  for (const entry of [...existing, ...incoming]) {
+    const source = sanitizeUserText(entry.source, 80)
+    const target = sanitizeUserText(entry.target, 80)
+    if (!source || !target) continue
+    const key = normalizeTerm(source)
+    if (!merged.has(key)) {
+      merged.set(key, { source, target, kind: entry.kind })
+    }
+  }
+
+  return [...merged.values()].slice(0, MAX_GLOSSARY)
+}
+
+export function mergeCharacters(existing: readonly string[], incoming: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const name of [...existing, ...incoming]) {
+    const clean = sanitizeUserText(name, 60)
+    const key = normalizeTerm(clean)
+    if (!clean || seen.has(key)) continue
+    seen.add(key)
+    result.push(clean)
+  }
+  return result.slice(0, MAX_CHARACTERS)
+}
+
+export function sanitizeSession(input: unknown): ReadingSession {
+  const fallback: ReadingSession = {
+    id: 'anonymous',
+    title: 'Reading session',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    confirmed: {},
+    revealLevel: 'page-only',
+    charactersMet: [],
+    glossary: [],
+    facts: [],
+    pageCount: 0,
+  }
+  if (!input || typeof input !== 'object') return fallback
+  const value = input as Record<string, unknown>
+  const confirmedRaw = (value.confirmed && typeof value.confirmed === 'object' ? value.confirmed : {}) as Record<
+    string,
+    unknown
+  >
+
+  const revealLevel: RevealLevel = REVEAL_LEVELS.includes(value.revealLevel as RevealLevel)
+    ? (value.revealLevel as RevealLevel)
+    : 'page-only'
+
+  const glossary: GlossaryEntry[] = Array.isArray(value.glossary)
+    ? value.glossary
+        .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+        .map((entry) => ({
+          source: typeof entry.source === 'string' ? sanitizeUserText(entry.source, 80) : '',
+          target: typeof entry.target === 'string' ? sanitizeUserText(entry.target, 80) : '',
+          kind: toGlossaryKind(entry.kind),
+        }))
+        .filter((entry) => entry.source && entry.target)
+        .slice(0, MAX_GLOSSARY)
+    : []
+
+  const facts: EstablishedFact[] = Array.isArray(value.facts)
+    ? value.facts
+        .filter((fact): fact is Record<string, unknown> => Boolean(fact) && typeof fact === 'object')
+        .map((fact, index) => ({
+          id: typeof fact.id === 'string' ? sanitizeUserText(fact.id, 80) : `fact-${index}`,
+          text: typeof fact.text === 'string' ? sanitizeUserText(fact.text, 300) : '',
+          basis: fact.basis === 'identified' ? ('identified' as const) : ('observed' as const),
+          confirmedByUser: fact.confirmedByUser === true,
+          createdAt: typeof fact.createdAt === 'number' ? fact.createdAt : Date.now(),
+        }))
+        .filter((fact) => fact.text && fact.confirmedByUser)
+        .slice(0, MAX_FACTS)
+    : []
+
+  return {
+    id: typeof value.id === 'string' ? value.id.slice(0, 80) : fallback.id,
+    title: typeof value.title === 'string' ? sanitizeUserText(value.title, 120) : fallback.title,
+    createdAt: typeof value.createdAt === 'number' ? value.createdAt : fallback.createdAt,
+    updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now(),
+    confirmed: {
+      series: typeof confirmedRaw.series === 'string' ? sanitizeUserText(confirmedRaw.series, 120) : undefined,
+      issue: typeof confirmedRaw.issue === 'string' ? sanitizeUserText(confirmedRaw.issue, 60) : undefined,
+      page: typeof confirmedRaw.page === 'number' && Number.isFinite(confirmedRaw.page) ? confirmedRaw.page : undefined,
+      throughNote:
+        typeof confirmedRaw.throughNote === 'string' ? sanitizeUserText(confirmedRaw.throughNote, 240) : undefined,
+      // Timestamp is only meaningful if something was actually confirmed.
+      at:
+        typeof confirmedRaw.at === 'number' &&
+        (confirmedRaw.series || confirmedRaw.issue || confirmedRaw.page || confirmedRaw.throughNote)
+          ? confirmedRaw.at
+          : undefined,
+    },
+    revealLevel,
+    charactersMet: Array.isArray(value.charactersMet)
+      ? mergeCharacters([], value.charactersMet.filter((item): item is string => typeof item === 'string'))
+      : [],
+    glossary,
+    facts,
+    pageCount: typeof value.pageCount === 'number' && value.pageCount >= 0 ? Math.min(value.pageCount, 9999) : 0,
+  }
+}
+
+/**
+ * Compact, bounded context sent to the model. We never send full session
+ * history, previous images or raw translation dumps.
+ */
+export function buildCompactContextLines(session: ReadingSession): string[] {
+  const lines: string[] = []
+  lines.push(`Reveal mode: ${session.revealLevel}.`)
+  if (hasConfirmedProgress(session)) {
+    const bits = [session.confirmed.series, session.confirmed.issue && `#${session.confirmed.issue}`, session.confirmed.page && `page ${session.confirmed.page}`]
+      .filter(Boolean)
+      .join(', ')
+    lines.push(`User-confirmed reading position: ${bits || session.confirmed.throughNote || 'confirmed'}.`)
+    if (session.confirmed.throughNote) lines.push(`User note: ${session.confirmed.throughNote}`)
+  } else {
+    lines.push('Reading position: NOT CONFIRMED. Do not assume any issue, series, chronology or progress.')
+  }
+  if (session.charactersMet.length) {
+    lines.push(`Characters already seen in submitted pages: ${session.charactersMet.join(', ')}.`)
+  }
+  if (session.glossary.length) {
+    lines.push(
+      `Agreed terminology: ${session.glossary
+        .slice(0, 40)
+        .map((entry) => `${entry.source} => ${entry.target}`)
+        .join('; ')}.`,
+    )
+  }
+  if (session.facts.length) {
+    lines.push(
+      `Facts established from submitted pages (basis): ${session.facts
+        .slice(0, 16)
+        .map((fact) => `${fact.text} [${fact.basis}]`)
+        .join(' | ')}`,
+    )
+  }
+  return lines
+}

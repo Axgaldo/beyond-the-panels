@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# Cloudflare / Wrangler
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test output
+coverage/
+
+# Local audio files dropped by contributors (audio is distributed separately)
+public/audio/music/*.mp3
+public/audio/music/*.ogg
+public/audio/music/*.m4a
+public/audio/music/*.wav
+public/audio/music/*.webm
+public/audio/music/*.aac
+public/audio/music/*.flac
+public/audio/ambience/*.mp3
+public/audio/ambience/*.ogg
+public/audio/ambience/*.m4a
+public/audio/ambience/*.wav
+public/audio/ambience/*.webm
+public/audio/ambience/*.aac
+public/audio/ambience/*.flac
