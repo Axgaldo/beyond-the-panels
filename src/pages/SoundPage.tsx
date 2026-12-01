@@ -72,7 +72,8 @@ export default function SoundPage() {
   const currentTrack = musicTrackId ? MUSIC_BY_ID.get(musicTrackId) : undefined
   const activeLayerCount = Object.values(activeAmbience).filter((volume) => volume > 0).length
   const missingCount = Object.values(missing).filter(Boolean).length
-  const demoMode = localAssetIds.length === 0 && missingCount > 0
+  const slotCount = Object.keys(missing).length
+  const demoMode = localAssetIds.length === 0 && missingCount > 0 && missingCount >= slotCount
   const showResume = hasSavedMix && musicStatus === 'idle' && activeLayerCount === 0
   const playing = musicStatus === 'playing'
   const loading = Boolean(loadingTrackId) || musicStatus === 'loading'
@@ -201,7 +202,13 @@ export default function SoundPage() {
         </div>
         <div className="mt-2 flex items-center justify-between text-[9px] text-mist/35">
           <span>{t('sound.crossfadeShort', { seconds: Math.round(CROSSFADE_SECONDS) })}</span>
-          <span>{demoMode ? t('sound.demo') : t('audio.localFile')}</span>
+          <span>
+            {demoMode
+              ? t('sound.demo')
+              : currentTrack && localAssetIds.includes(currentTrack.id)
+                ? t('audio.localFile')
+                : ''}
+          </span>
         </div>
       </section>
 

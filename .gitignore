@@ -30,6 +30,7 @@ npm-debug.log*
 coverage/
 
 # Local audio files dropped by contributors (audio is distributed separately)
+audio-working/
 public/audio/music/*.mp3
 public/audio/music/*.ogg
 public/audio/music/*.m4a

@@ -57,10 +57,12 @@ UI assets are used.
   questions send the image once and then use a page digest.
 - Sound Dimension is player-first: a single now-playing/mixer card, six large
   ambience panels with original vector art, compact presets and a separate mixer
-  sheet. No audio files are bundled yet, so the UI explicitly labels the Demo
-  library and never pretends to play missing audio.
-- Audio: complete engine/UI; **no bundled music or ambience files yet**. Local
-  files can be assigned per slot and are stored in IndexedDB.
+  sheet. Audio is organised locally (11 music + 5 ambience slots, renamed to the
+  catalogue ids, sources in `public/audio/CREDITS.md`) but **not committed yet**;
+  the two empty slots show Demo and never fake playback.
+- Audio: complete engine/UI. Sixteen slots are filled locally from Pixabay and
+  Treblo and named after the catalogue ids; `audio-working/` holds the rest
+  (gitignored). Not committed until the size strategy is decided.
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
   the client for immediate feedback; 32 unit tests pass.
@@ -423,8 +425,9 @@ Do not generate music with AI. Do not remove the licensing requirement.
 - **Layout:** mobile first. One player-first Sound layout; controls in the mixer
   bottom sheet or modals; no dashboard of stats. The Watcher is one workspace:
   page first, then Translate/Ask on the same page.
-- **Demo honesty:** no bundled audio exists yet. The UI marks demo tracks/layers
-  and opens the audio library instead of pretending to play missing files.
+- **Demo honesty:** a slot with no audio shows a Demo chip and opens the audio
+  library instead of pretending to play. The page-level Demo banner only appears
+  when every slot is empty.
 - **Original art only:** ambience backgrounds are generated vector art in
   `public/images/ambience` via `npm run art`. Never add Marvel artwork, character
   art, logos or copied UI assets.
@@ -448,9 +451,9 @@ Manual runtime checks (local browser):
 - App shell, compact home, player-first Sound and unified Watcher at mobile 390,
   tablet and desktop widths; no horizontal overflow on the main routes.
 - Audio: assigned local WAV files previously to verify playback, gain ramping,
-  persisted mix, resume banner and playback across route navigation. With no files
-  bundled, the current UI shows an explicit Demo library and never plays missing
-  audio.
+  persisted mix, resume banner and playback across route navigation. With the
+  current set of local files the tracks decode and play; empty slots keep the Demo
+  chip and never play.
 - Unified Watcher (mocked backend): add page → translate → Ask; switching modes
   keeps the image, translation and chat. Request bodies verified:
   - text question after translation: **no image**, translation summary present;
@@ -534,8 +537,8 @@ Priority order:
   persisted.
 - Only one active page is analysed at a time; up to 8 pages can be queued and
   translated sequentially for glossary consistency.
-- Sound has no bundled audio yet; Demo controls intentionally do not play missing
-  files.
+- Sound: 16 of 18 slots are filled locally but not committed; the two empty slots
+  (`comedy-starlight-farce`, `ambience-city`) stay Demo.
 - Spoiler leak detection is regex-based and deliberately conservative; it may
   occasionally redact a benign sentence. A redacted answer falls back to visible
   observations when possible.
@@ -573,8 +576,9 @@ Priority order:
   latency win available without changing the model.
 - **Compact Quick prompt**: translation-only output (bubbles + terminology) reduces
   prompt/output overhead without losing reading order in tested pages.
-- **Demo audio**: with no assets bundled, slots are labelled Demo and controls open
-  the local library; never fake playback.
+- **Demo audio**: a slot without a file is labelled Demo and opens the local
+  library; never fake playback. The big banner is reserved for a completely empty
+  library.
 - **Top nav + mobile bottom bar**: the old 248px sidebar consumed space and felt
   like a dashboard. Desktop uses a slim top bar; mobile uses four short tabs.
 - **Mixer as a bottom sheet**: keeps the Sound page focused on big ambience panels
