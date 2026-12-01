@@ -40,6 +40,15 @@ page.
    plans granted commercial use and the free plan did not; terms change, so save
    a screenshot/PDF of the terms on the generation date.
 
+### Verified on 2026-12-01
+
+The Free plan is **not enough to ship audio**: 50 credits/day, no monthly song
+downloads and **no commercial rights**. A test generation of the heroic fanfare
+prompt returned two full `v6-mini` takes and two 1:00 `V6 PREVIEW` takes that
+require an upgrade to complete. To obtain files and redistribution rights, the
+Pro plan (or another provider with the same rights) is required; until then, the
+results can only be listened to inside Suno.
+
 ## The hero theme (Avengers *feel*, original motif)
 
 The original rule stands: no "in the style of" a protected theme, no quoting its
