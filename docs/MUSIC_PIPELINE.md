@@ -168,6 +168,10 @@ They never enter the repo and never leave the device.
 
 ### Phase 1 — creative brief per track
 
+Copy-paste Suno/Udio prompts for each mood and ambience bed live in
+[`MUSIC_PROMPTS.md`](MUSIC_PROMPTS.md); adapt the text there instead of writing
+new prompts from scratch.
+
 - mood and intended reading moment;
 - instrumentation and references **described as qualities**, not artist names;
 - BPM, key, energy arc, loop length;

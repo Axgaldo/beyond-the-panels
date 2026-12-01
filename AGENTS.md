@@ -65,7 +65,7 @@ UI assets are used.
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
   the client for immediate feedback; 32 unit tests pass.
 - Documentation: this file + `README.md` + `public/audio/README.md` +
-  `docs/MUSIC_PIPELINE.md`.
+  `docs/MUSIC_PIPELINE.md` + `docs/MUSIC_PROMPTS.md`.
 - Music strategy: documented but **not decided/implemented**. No AI music has been
   generated. OpenCode Go exposes chat/image models only; audio requires a
   specialised service, a composer or a licensed library. Personal Marvel tracks
@@ -167,6 +167,7 @@ tests/policy.test.ts           Policy, guard, normalisation, catalogue, i18n, pr
 scripts/generate-icons.mjs     Rebuilds PNG icons from the SVG sigil
 scripts/generate-ambience-art.mjs  Rebuilds the original ambience WebP backgrounds
 docs/MUSIC_PIPELINE.md         Music creation, licensing, variants and scaling plan
+docs/MUSIC_PROMPTS.md          Copy-paste Suno/Udio prompts for moods and ambience
 ```
 
 ## 6. Architecture notes

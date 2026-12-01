@@ -156,8 +156,10 @@ without redistribution rights.
 
 The proposed pipeline for original music — calm/rise/peak variants, stems,
 AI-generation licensing questions, loudness targets, file budgets and scaling —
-lives in [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md). The original project
-rule (“do not generate music with AI”) remains in force until explicitly changed.
+lives in [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md); ready-to-paste
+generation prompts are in [`docs/MUSIC_PROMPTS.md`](docs/MUSIC_PROMPTS.md). The
+original project rule (“do not generate music with AI”) remains in force until
+explicitly changed.
 
 ## Privacy & caching
 
@@ -187,6 +189,8 @@ cache hits spend no tokens.
   attribution.
 - [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md) — soundtrack strategy,
   variants, licensing decision and production pipeline.
+- [`docs/MUSIC_PROMPTS.md`](docs/MUSIC_PROMPTS.md) — copy-paste Suno/Udio prompts
+  for the six moods, the hero theme and the six ambience beds.
 
 ## License
 
