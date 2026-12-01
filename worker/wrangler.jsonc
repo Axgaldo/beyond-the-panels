@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "beyond-the-panels-ai",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-11-29",
+  "observability": {
+    "enabled": true
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "VISION_MODEL": "@cf/meta/llama-3.2-11b-vision-instruct",
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173",
+    "ALLOW_GITHUB_PAGES": "true",
+    "MAX_REQUESTS_PER_DAY_PER_IP": "120"
+  }
+}
