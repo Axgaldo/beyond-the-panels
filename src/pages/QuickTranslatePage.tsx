@@ -253,7 +253,7 @@ export default function QuickTranslatePage() {
   const pendingCount = queue.filter((item) => item.status === 'ready' || item.status === 'error').length
 
   return (
-    <div>
+    <div className="watcher-zone">
       <PageHeader
         eyebrow={t('brand.kicker')}
         title={t('quick.title')}
@@ -307,11 +307,11 @@ export default function QuickTranslatePage() {
             setDragging(false)
             if (event.dataTransfer.files.length) void addFiles(event.dataTransfer.files)
           }}
-          className={`panel relative overflow-hidden rounded-[28px] border-dashed px-6 py-14 text-center transition-colors sm:py-20 ${
+          className={`panel relative overflow-hidden rounded-[28px] border-dashed px-5 py-10 text-center transition-colors sm:py-16 ${
             dragging ? '!border-cyan-200/50 !bg-cyan-300/[0.05]' : ''
           }`}
         >
-          <div className="pointer-events-none absolute inset-0">
+          <div className="pointer-events-none absolute inset-0 hidden sm:block">
             <div className="absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-violet-300/10" />
             <div className="absolute left-1/2 top-1/2 h-[280px] w-[280px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/10" />
           </div>
@@ -340,7 +340,11 @@ export default function QuickTranslatePage() {
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[310px_1fr]">
-          <aside className="panel h-fit rounded-[24px] p-4">
+          <aside
+            className={`panel h-fit rounded-[24px] p-4 ${
+              selected?.status === 'done' ? 'order-2 lg:order-1' : 'order-1'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="eyebrow">{t('quick.queue')}</p>
@@ -395,7 +399,7 @@ export default function QuickTranslatePage() {
                           {item.status === 'done' && item.cached
                             ? t('quick.cached')
                             : item.status === 'done'
-                              ? t('common.pages')
+                              ? t('quick.lines', { count: item.result?.bubbles.length ?? 0 })
                               : t('quick.translatePage')}
                         </span>
                       </span>
@@ -512,7 +516,11 @@ export default function QuickTranslatePage() {
             </div>
           </aside>
 
-          <section className="panel min-h-[440px] rounded-[24px] p-5 sm:p-6">
+          <section
+            className={`panel min-h-[440px] rounded-[24px] p-5 sm:p-6 ${
+              selected?.status === 'done' ? 'order-1 lg:order-2' : 'order-2'
+            }`}
+          >
             {selected ? (
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-3">

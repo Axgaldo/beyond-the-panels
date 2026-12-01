@@ -331,7 +331,7 @@ export default function AskWatcherPage() {
   }
 
   return (
-    <div>
+    <div className="watcher-zone">
       <PageHeader
         eyebrow={t('brand.kicker')}
         title={t('ask.title')}
@@ -368,16 +368,16 @@ export default function AskWatcherPage() {
             </div>
           )}
 
-          <section className="panel mt-3 flex min-h-[520px] flex-col overflow-hidden rounded-[26px]">
+          <section className="panel mt-3 flex min-h-[380px] flex-col overflow-hidden rounded-[26px] lg:min-h-[520px]">
             <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
               {messages.length === 0 && !thinking && (
-                <div className="flex min-h-[360px] flex-col items-center justify-center px-2 text-center">
-                  <Sigil size={68} animated />
-                  <h2 className="mt-5 font-display text-xl text-star">{t('ask.introTitle')}</h2>
+                <div className="flex min-h-[210px] flex-col items-center justify-center px-2 text-center lg:min-h-[360px]">
+                  <Sigil size={52} animated />
+                  <h2 className="mt-4 font-display text-xl text-star">{t('ask.introTitle')}</h2>
                   <p className="mt-2 max-w-md text-[12.5px] leading-relaxed text-mist/70">
                     {t('ask.introBody')}
                   </p>
-                  <div className="mt-5 flex flex-wrap justify-center gap-1.5">
+                  <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                     {[
                       t('ask.suggestionWho'),
                       t('ask.suggestionTranslate'),
@@ -497,7 +497,7 @@ export default function AskWatcherPage() {
                   {thinking ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={16} />}
                 </button>
               </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
+              <div className="mt-1.5 hidden items-center justify-between gap-2 px-1 lg:flex">
                 <span className="text-[9.5px] text-mist/35">{t('ask.scrollHint')}</span>
                 <span className="flex items-center gap-1 text-[9.5px] text-mist/35">
                   <ShieldCheck size={9} />

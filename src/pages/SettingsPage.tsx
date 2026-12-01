@@ -223,18 +223,18 @@ export default function SettingsPage() {
             <Toggle checked={reduceMotion} onChange={setReduceMotion} label={t('settings.reduceMotion')} />
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-4 border-t border-line/60 pt-4">
+          <div className="mt-4 flex flex-col gap-3 border-t border-line/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-[12px] font-medium text-star">{t('settings.installTitle')}</p>
               <p className="mt-0.5 text-[10.5px] text-mist/50">{t('settings.installBody')}</p>
             </div>
             {install.available ? (
-              <button type="button" className="btn btn-secondary btn-sm shrink-0" onClick={() => void install.install()}>
+              <button type="button" className="btn btn-secondary btn-sm shrink-0 self-start" onClick={() => void install.install()}>
                 <Download size={11} />
                 {t('settings.installAction')}
               </button>
             ) : (
-              <span className="chip shrink-0 !py-0.5 !text-[8.5px]">
+              <span className="max-w-full self-start text-[9px] font-extrabold uppercase leading-relaxed tracking-[0.08em] text-mist/45 sm:max-w-[210px] sm:text-right">
                 {install.standalone ? t('settings.installed') : t('pwa.installHint')}
               </span>
             )}
@@ -638,8 +638,8 @@ function Toggle({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="panel-soft px-3 py-2.5">
-      <p className="truncate text-[8.5px] uppercase tracking-[0.14em] text-dim">{label}</p>
+    <div className="panel-soft min-w-0 px-3 py-2.5">
+      <p className="text-[8px] font-bold uppercase leading-tight tracking-[0.1em] text-dim">{label}</p>
       <p className="mt-1 font-display text-[17px] text-star">{value}</p>
     </div>
   )

@@ -86,36 +86,33 @@ export function TranslationView({
           <p className="mx-auto mt-1 max-w-sm text-[12px] text-mist/65">{t('quick.noTextHint')}</p>
         </div>
       ) : (
-        <ol className="mt-4 space-y-2.5">
+        <ol className="mt-4 space-y-3.5">
           {result.bubbles.map((bubble) => {
             const Icon = KIND_ICONS[bubble.kind] ?? MessageCircle
             return (
               <li
                 key={`${bubble.order}-${bubble.original.slice(0, 12)}`}
-                className="group relative rounded-2xl border border-line/70 bg-white/[0.02] p-3.5 transition-colors hover:border-violet-300/25"
+                className="speech-bubble"
+                data-kind={bubble.kind}
               >
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line bg-void/60 font-display text-[10px] tabular-nums text-mist/70">
-                    {bubble.order}
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border-2 border-ink bg-ink font-display text-[11px] tabular-nums text-paper">
+                    {String(bubble.order).padStart(2, '0')}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-[9px] uppercase tracking-[0.16em] text-dim">
+                    <div className="bubble-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-[8px] font-extrabold uppercase tracking-[0.13em]">
                       <span className="flex items-center gap-1">
                         <Icon size={9} />
                         {t(`quick.bubble.${bubble.kind}` as never)}
                       </span>
                       {bubble.speaker && (
-                        <span className="text-cyan-200/80 normal-case tracking-normal">
+                        <span className="border-b border-current pb-0.5 normal-case tracking-normal">
                           {bubble.speaker}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-[11.5px] leading-relaxed text-mist/55">
-                      {bubble.original}
-                    </p>
-                    <p className="mt-1 text-[13.5px] font-medium leading-relaxed text-star">
-                      {bubble.translation}
-                    </p>
+                    <p className="bubble-original mt-1.5 text-[11px] leading-relaxed">{bubble.original}</p>
+                    <p className="mt-1 text-[14px] font-bold leading-snug">{bubble.translation}</p>
                   </div>
                 </div>
               </li>

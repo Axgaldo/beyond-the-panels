@@ -31,7 +31,19 @@ export interface AmbienceLayer {
   nameKey: `audio.layer.${string}`
   descriptionKey: `audio.layer.${string}.desc`
   file: string
+  image: string
+  /** Accent used for borders, shadows and overlays. */
+  color: string
   glyph: string
+}
+
+export const MUSIC_CATEGORY_COLORS: Record<MusicCategory, string> = {
+  tension: '#ff5c5c',
+  drama: '#c084fc',
+  comedy: '#ffcd4a',
+  epic: '#5ee7df',
+  mystery: '#8d7bff',
+  adventure: '#6ee7a0',
 }
 
 export interface AudioPreset {
@@ -135,6 +147,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
     nameKey: 'audio.layer.rain',
     descriptionKey: 'audio.layer.rain.desc',
     file: 'audio/ambience/rain.mp3',
+    image: 'images/ambience/rain.webp',
+    color: '#4f9dff',
     glyph: 'rain',
   },
   {
@@ -142,6 +156,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
     nameKey: 'audio.layer.fire',
     descriptionKey: 'audio.layer.fire.desc',
     file: 'audio/ambience/fire.mp3',
+    image: 'images/ambience/fire.webp',
+    color: '#ff6b35',
     glyph: 'fire',
   },
   {
@@ -149,6 +165,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
     nameKey: 'audio.layer.wind',
     descriptionKey: 'audio.layer.wind.desc',
     file: 'audio/ambience/wind.mp3',
+    image: 'images/ambience/wind.webp',
+    color: '#5ee7df',
     glyph: 'wind',
   },
   {
@@ -156,6 +174,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
     nameKey: 'audio.layer.forest',
     descriptionKey: 'audio.layer.forest.desc',
     file: 'audio/ambience/forest.mp3',
+    image: 'images/ambience/forest.webp',
+    color: '#6ee7a0',
     glyph: 'forest',
   },
   {
@@ -163,6 +183,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
     nameKey: 'audio.layer.city',
     descriptionKey: 'audio.layer.city.desc',
     file: 'audio/ambience/city.mp3',
+    image: 'images/ambience/city.webp',
+    color: '#b18cff',
     glyph: 'city',
   },
   {
@@ -170,6 +192,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
     nameKey: 'audio.layer.space',
     descriptionKey: 'audio.layer.space.desc',
     file: 'audio/ambience/space.mp3',
+    image: 'images/ambience/space.webp',
+    color: '#ff5c9d',
     glyph: 'space',
   },
 ]

@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell'
 import { CosmicBackground } from '@/components/CosmicBackground'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { NowPlayingBar } from '@/components/NowPlayingBar'
+import { MixerSheet } from '@/audio/MixerSheet'
 import { PwaBanners } from '@/components/PwaBanners'
 import { Sigil } from '@/components/Sigil'
 import { ToastViewport } from '@/components/ToastViewport'
@@ -77,6 +78,7 @@ export default function App() {
         </ErrorBoundary>
       </AppShell>
       <NowPlayingBar />
+      <MixerSheet />
     </>
   )
 }

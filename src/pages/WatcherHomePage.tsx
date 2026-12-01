@@ -26,7 +26,7 @@ export default function WatcherHomePage() {
   const position = sessionPositionLabel(session)
 
   return (
-    <div>
+    <div className="watcher-zone">
       <PageHeader
         eyebrow={t('brand.kicker')}
         title={t('home.watcherTitle')}

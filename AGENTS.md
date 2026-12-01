@@ -35,9 +35,15 @@ a generic chatbot. No Marvel artwork, logos or copyrighted UI assets are used.
   `https://axgaldo.github.io` plus local dev (`ALLOW_GITHUB_PAGES=false`).
   `wrangler deploy` and `/v1/health` verified; live translation and Ask requests
   have been exercised against the real model.
-- Latest local Worker fixes (labelled Ask parser, guard patterns, usage estimates)
-  are **committed locally but not pushed**; the developer pushes with GitHub
-  Desktop. Pages currently serves the previous commit until that push.
+- Latest local changes (Worker parser/guard/usage fixes plus the ink-and-halftone
+  visual redesign) are **committed locally but not pushed**; the developer pushes
+  with GitHub Desktop. Pages currently serves the previous commit until that push;
+  the Worker itself is already live with the latest backend.
+- Visual direction: original **ink + halftone comic** system (Bangers + Inter,
+  flat colour, thick borders, hard offset shadows), large colour-coded ambience
+  tiles with original vector art, desktop top navigation and a compact mobile
+  bottom bar. The Watcher lives in a distinct cosmic "zone" with speech-bubble
+  translation cards. No Marvel artwork, characters or logos are used.
 - Audio: complete engine/UI; **no bundled music or ambience files yet**. Local
   files can be assigned per slot and are stored in IndexedDB.
 - Translation cache: implemented (image + target language).
@@ -79,7 +85,7 @@ a generic chatbot. No Marvel artwork, logos or copyrighted UI assets are used.
 | State | Zustand 5 + `persist` | Small stores, actions kept close to state |
 | Storage | Dexie 4 / IndexedDB + localStorage | See §7 |
 | Icons | `lucide-react` | Original icon use, no Marvel assets |
-| Fonts | `@fontsource-variable/space-grotesk` + `inter` | Self-hosted, offline-friendly |
+| Fonts | `@fontsource/bangers` + `@fontsource-variable/inter` | Self-hosted, offline-friendly; Bangers for comic display |
 | PWA | `vite-plugin-pwa` 2 (Workbox) | `injectRegister: null`; manual registration in `PwaBanners` |
 | Worker | Cloudflare Workers + Workers AI binding | Wrangler 4, config in `worker/wrangler.jsonc` |
 | Tests | Vitest | `tests/policy.test.ts` |
@@ -102,11 +108,13 @@ src/
   App.tsx                      Lazy routes, shell, audio init, PWA toasts
   components/                  Shell, background, modal, audio slider, sigil, badges…
   audio/
-    catalog.ts                 Music tracks, ambience layers, presets, asset paths
+    catalog.ts                 Music tracks, ambience layers (+ colour/image), presets
     engine.ts                  Module-level singleton AudioEngine (decks + layers)
     store.ts                   Zustand view of the engine, presets, local files
     localLibrary.ts            IndexedDB blobs + object URLs + validation
     AudioLibrary.tsx           Assign/replace/remove local audio per slot
+    MixerSheet.tsx             Bottom-sheet mixer (volumes, layers, master)
+    mixerStore.ts              Open/close state for the mixer sheet
     availability.ts            HEAD probe for missing bundled files
   watcher/
     api.ts                     Worker client, typed errors, timeout
@@ -122,6 +130,7 @@ src/
   lib/db.ts                    Dexie schema
 public/
   audio/README.md              Asset licensing + drop-in instructions
+  images/ambience/             Original comic vector art (rain/fire/wind/forest/city/space)
   icons/                       Generated PWA icons
   favicon.svg
 worker/
@@ -135,6 +144,7 @@ worker/
   src/images.ts                Data-URL validation/size limits
 tests/policy.test.ts           Policy, guard, normalisation, catalogue, i18n, pricing
 scripts/generate-icons.mjs     Rebuilds PNG icons from the SVG sigil
+scripts/generate-ambience-art.mjs  Rebuilds the original ambience WebP backgrounds
 ```
 
 ## 6. Architecture notes
@@ -154,6 +164,12 @@ never unmount or recreate the engine.
   stream instead of being fully decoded; volume ramps run on a 40 ms interval.
 - Effective volume = layer gain × master × mute. The UI mirrors gains via
   `snapshot()`. All engine mutations emit to the Zustand store.
+- **Mixer sheet:** the single quick-control surface (`MixerSheet`) is opened from
+  the Sound hero or the floating Now Playing bar. It contains master/music volume,
+  all six ambience layers, library access and stop-all. There is no sidebar.
+- **Ambience tiles:** the Sound page renders six large, colour-coded image panels.
+  Each layer has a dedicated original WebP background (`public/images/ambience`),
+  an accent colour, a large on/off control and its own volume slider.
 - Autoplay rejection (`NotAllowedError`) is **not** treated as a missing asset;
   it leaves the track paused so a later user gesture can resume.
 - Sources resolve as: local IndexedDB file (blob URL) → bundled `public/audio`
@@ -226,6 +242,10 @@ uses the `AI` binding. CORS is an origin allowlist (localhost + optionally any
   - spoiler-risk warning;
   - follow-up/suggested questions;
   - per-answer estimated neurons.
+- **Watcher visual zone:** Watcher routes are wrapped in `.watcher-zone` (deep
+  indigo, cosmic eye, halftone stars). Translation lines are rendered as original
+  comic speech bubbles (yellow caption boxes, red sound effects, dashed thought
+  bubbles); the greeting is a small comic cover, not a dashboard.
 - **Ask output format:** this model ignores JSON schemas for longer answers, so the
   prompt requests labelled blocks (`ANSWER:`, `OBSERVATIONS:`, `IDENTIFICATIONS:`,
   `BASIS:`, `SPOILER_RISK:`, `FOLLOW_UP:`, `SUGGESTED_QUESTIONS:`). The parser
@@ -314,6 +334,7 @@ npm test               # Vitest policy/domain tests
 npm run build          # typecheck + Vite build + PWA generation
 npm run preview        # preview production build
 npm run icons          # regenerate PWA icons (sharp)
+npm run art            # regenerate original ambience WebP backgrounds
 ```
 
 Worker:
@@ -372,9 +393,22 @@ Do not generate music with AI. Do not remove the licensing requirement.
 - UI copy lives in `src/i18n/messages/en.ts`; **every key must exist in `es.ts`**
   (test enforces parity). Add copy to both at once.
 - Use the existing design tokens/classes (`.panel`, `.btn`, `.chip`, `.field`,
-  `.eyebrow`, `.audio-range`, `text-gradient`, etc.) before inventing new CSS.
-- Keep the Sound and Watcher identities distinct: Sound = cyan/violet orbit
-  language; Watcher = magenta/indigo eye language.
+  `.eyebrow`, `.audio-range`, `.ambience-tile`, `.speech-bubble`, `.watcher-zone`,
+  `.comic-kicker`, etc.) before inventing new CSS.
+- **Visual system:** ink-and-halftone comic. Bangers for display, Inter for body.
+  Flat fills, 2px borders, hard 4–7px offset shadows, halftone texture, no
+  glassmorphism, no soft glows, no large gradient washes. Use comic red/yellow/
+  blue accents and the per-ambience colours.
+- **Navigation:** desktop top bar (Sound / Watcher / Reading); mobile bottom bar
+  with short labels (Home / Sound / Translate / Ask / Reading); settings and usage
+  live as compact header icons. Do not reintroduce the 248px sidebar.
+- **Layout:** mobile first. Large ambience tiles; controls in the mixer bottom
+  sheet or modals; avoid permanent dashboards of small controls.
+- **Original art only:** ambience backgrounds are generated vector art in
+  `public/images/ambience` via `npm run art`. Never add Marvel artwork, character
+  art, logos or copied UI assets.
+- **Watcher:** keep the cosmic multiverse zone distinct from the ink-comic rest of
+  the app; translations and chat use speech-bubble language.
 - Use `notify()` for short feedback; avoid blocking alerts. Destructive actions
   use the `Modal` component.
 - Preserve hash routing unless you also add GitHub Pages SPA fallback support.
@@ -408,6 +442,13 @@ Manual runtime checks (local browser):
 - Settings: backend URL save, connection success/failure, storage stats, audio
   library.
 - Usage page rendering/estimate copy.
+- Visual pass: desktop 1280, tablet 820 and mobile 390 screenshots; checked no
+  horizontal overflow on all eight routes at 390 and no overflow at tablet; fixed
+  the Settings install row, the Ask context strip and the Quick Translate result
+  order on mobile; verified the mixer bottom sheet and the speech-bubble
+  translation view.
+- Quick Translate / Ask mobile UX: composer remains visible without scrolling;
+  bottom nav uses short labels and never covers the composer on the initial view.
 - `wrangler deploy` and `/v1/health` succeed on the live Worker.
 
 Live end-to-end verification (2026-12-01):
@@ -469,6 +510,8 @@ Priority order:
   occasionally redact a benign sentence. A redacted answer falls back to visible
   observations when possible.
 - No audio bundled; 18 “missing” slots until files are assigned/added.
+- Ambience backgrounds are original vector/WebP illustrations, not photographic
+  art; they are intentionally abstract and character-free.
 - PWA offline covers the shell, not AI requests or uncached audio.
 - Some copy pluralisation is literal (“1 pages observed”) — cosmetic.
 
@@ -483,9 +526,19 @@ Priority order:
 - **Reveal levels do not unlock future events**: safety beats user toggle.
 - **Translation cache key ignores glossary**: a page’s own merged terminology
   must not invalidate its cached reuse; explicit cache clear is the escape hatch.
-- **Local audio assignment first**: the brief’s audio library is not available
+- **Local audio assignment first**: the brief's audio library is not available
   yet; the app must still be fully usable and testable, so files can be attached
   from the device without committing them.
+- **Ink-and-halftone redesign**: the first cosmic-glow dashboard was replaced by
+  an original comic language (Bangers, flat colour, hard shadows, halftone, large
+  panels). The multiverse theme is now concentrated in The Watcher.
+- **Top nav + mobile bottom bar**: the old 248px sidebar consumed space and felt
+  like a dashboard. Desktop uses a slim top bar; mobile uses five short tabs.
+- **Mixer as a bottom sheet**: keeps the Sound page focused on big ambience panels
+  and makes volume controls available from the persistent player.
+- **Original vector ambience art**: AI image generation was unavailable and stock
+  Marvel-style art would be a rights problem, so the six scenes are generated by
+  `scripts/generate-ambience-art.mjs` and committed as WebP.
 - **Images compressed client-side**: cost control and reliability while keeping
   1700 px lettering legible; the Worker rejects >2.5 MB inline images.
 - **No server storage**: meets “no traditional database”, keeps privacy strong.

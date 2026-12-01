@@ -43,8 +43,10 @@ export function AskMessageView({
               <span className="chip chip-violet !py-0.5 !text-[8.5px]">{t('ask.translationReused')}</span>
             </div>
           )}
-          <div className="rounded-2xl rounded-br-md border border-violet-300/20 bg-violet-400/[0.09] px-4 py-2.5">
-            <p className="whitespace-pre-line text-[13px] leading-relaxed text-star/95">{message.text}</p>
+          <div className="chat-bubble-user px-4 py-2.5">
+            <p className="whitespace-pre-line text-[13px] font-medium leading-relaxed text-ink">
+              {message.text}
+            </p>
           </div>
         </div>
         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-violet-300/25 bg-violet-400/10 text-violet-100">
@@ -86,7 +88,7 @@ export function AskMessageView({
         )}
 
         {!message.error && answer && message.gate?.decision !== 'clarify' && message.gate?.decision !== 'refuse' && (
-          <div className="rounded-2xl rounded-tl-md border border-line/80 bg-white/[0.025] px-4 py-3.5">
+          <div className="rounded-lg rounded-tl-none border-2 border-line/80 bg-[#0e0b1d] px-4 py-3.5 shadow-[4px_4px_0_rgba(0,0,0,0.5)]">
             <p className="whitespace-pre-line text-[13px] leading-relaxed text-star/92">{answer.answer}</p>
 
             {message.gate?.code === 'ask-guard-redacted' && (

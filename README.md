@@ -36,6 +36,14 @@ spoilers.
 - Move from a translated page to Ask with one click; the photograph and
   translation are already on-device.
 
+### Design
+
+An original **ink-and-halftone comic** language: Bangers display type, flat colour,
+thick borders and hard offset shadows. Sound Dimension uses six large colour-coded
+ambience panels with original vector art; The Watcher lives in a distinct cosmic
+zone with speech-bubble translations. No Marvel artwork, characters or logos are
+used. The mixer opens as a mobile-friendly bottom sheet.
+
 ### The spoiler promise
 
 The Watcher never assumes which comic, edition, issue, volume or page you are

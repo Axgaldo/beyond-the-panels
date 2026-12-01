@@ -6,7 +6,7 @@ import {
   AudioLines,
   BookOpenText,
   Eye,
-  LayoutGrid,
+  House,
   MessagesSquare,
   ScanText,
   Settings2,
@@ -15,36 +15,47 @@ import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from './Sigil'
 import { LanguageToggle } from './LanguageToggle'
 import { useTodayUsage } from '@/store/usage'
-import { usePrefsStore } from '@/store/prefs'
 
 interface NavItem {
   to: string
   labelKey: MessageKey
+  shortKey?: MessageKey
   icon: typeof AudioLines
   match: (path: string) => boolean
   mobile?: boolean
+  desktop?: boolean
 }
-
-const watcherMatch = (path: string) => path === '/watcher' || path === '/watcher/ask'
 
 const NAV_ITEMS: NavItem[] = [
   {
     to: '/',
     labelKey: 'nav.home',
-    icon: LayoutGrid,
+    shortKey: 'nav.short.home',
+    icon: House,
     match: (path) => path === '/',
     mobile: true,
   },
   {
     to: '/sound',
     labelKey: 'nav.sound',
+    shortKey: 'nav.short.sound',
     icon: AudioLines,
     match: (path) => path.startsWith('/sound'),
     mobile: true,
+    desktop: true,
+  },
+  {
+    to: '/watcher',
+    labelKey: 'nav.watcher',
+    shortKey: 'nav.short.ask',
+    icon: Eye,
+    match: (path) => path.startsWith('/watcher'),
+    desktop: true,
   },
   {
     to: '/watcher/translate',
     labelKey: 'nav.translate',
+    shortKey: 'nav.short.translate',
     icon: ScanText,
     match: (path) => path.startsWith('/watcher/translate'),
     mobile: true,
@@ -52,34 +63,25 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: '/watcher/ask',
     labelKey: 'nav.ask',
+    shortKey: 'nav.short.ask',
     icon: MessagesSquare,
-    match: (path) => path.startsWith('/watcher/ask'),
+    match: (path) => path === '/watcher' || path.startsWith('/watcher/ask'),
     mobile: true,
   },
   {
     to: '/reading',
     labelKey: 'nav.reading',
+    shortKey: 'nav.short.reading',
     icon: BookOpenText,
     match: (path) => path.startsWith('/reading'),
     mobile: true,
-  },
-  {
-    to: '/watcher',
-    labelKey: 'nav.watcher',
-    icon: Eye,
-    match: watcherMatch,
+    desktop: true,
   },
   {
     to: '/usage',
     labelKey: 'nav.usage',
     icon: Activity,
     match: (path) => path.startsWith('/usage'),
-  },
-  {
-    to: '/settings',
-    labelKey: 'nav.settings',
-    icon: Settings2,
-    match: (path) => path.startsWith('/settings'),
   },
 ]
 
@@ -96,93 +98,42 @@ function useSectionLabel(): MessageKey {
   return 'nav.home'
 }
 
-function Wordmark() {
-  return (
-    <div className="leading-none">
-      <div className="font-display text-[13px] font-semibold tracking-[0.24em] text-star">BEYOND</div>
-      <div className="mt-1 text-[9px] font-medium tracking-[0.46em] text-mist/80">THE PANELS</div>
-    </div>
-  )
-}
-
 function UsageChip() {
   const usage = useTodayUsage()
   const { t, formatNumber } = useI18n()
   return (
     <Link
       to="/usage"
-      className="chip chip-cyan hidden gap-1.5 hover:border-cyan-200/50 sm:inline-flex"
+      className="hidden items-center gap-1.5 border-2 border-line/70 bg-abyss px-2 py-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-mist transition-colors hover:border-comic-yellow/60 hover:text-comic-yellow sm:inline-flex"
       title={t('usage.title')}
     >
-      <Activity size={11} />
-      <span>{formatNumber(usage.neurons, { maximumFractionDigits: 0 })}</span>
-      <span className="text-cyan-100/60">{t('usage.neurons')}</span>
+      <Activity size={10} />
+      {formatNumber(usage.neurons, { maximumFractionDigits: 0 })}
+      <span className="text-dim">{t('usage.neurons')}</span>
     </Link>
   )
 }
 
-function SidebarNav() {
+function TopNav() {
   const { t } = useI18n()
-  const items = NAV_ITEMS.filter((item) => !item.mobile)
-  const mobileItems = NAV_ITEMS.filter((item) => item.mobile)
-
+  const items = NAV_ITEMS.filter((item) => item.desktop)
   return (
-    <div className="flex h-full flex-col">
-      <Link to="/" className="flex items-center gap-3 px-5 pb-7 pt-6">
-        <Sigil size={38} animated />
-        <Wordmark />
-      </Link>
-
-      <div className="px-5">
-        <div className="divider" />
-      </div>
-
-      <nav className="mt-6 flex-1 space-y-7 overflow-y-auto px-3 pb-6 no-scrollbar" aria-label={t('nav.primary')}>
-        <div className="space-y-1">
-          <p className="eyebrow px-3 pb-2">{t('nav.sound')}</p>
-          {mobileItems.slice(0, 2).map((item) => (
-            <SidebarLink key={item.to} item={item} />
-          ))}
-          <SidebarLink key="/watcher" item={NAV_ITEMS.find((item) => item.to === '/watcher')!} />
-        </div>
-
-        <div className="space-y-1">
-          <p className="eyebrow px-3 pb-2">{t('nav.watcher')}</p>
-          {mobileItems.slice(2).map((item) => (
-            <SidebarLink key={item.to} item={item} />
-          ))}
-        </div>
-
-        <div className="space-y-1">
-          <p className="eyebrow px-3 pb-2">{t('nav.usage')}</p>
-          {items
-            .filter((item) => item.to === '/usage' || item.to === '/settings')
-            .map((item) => (
-              <SidebarLink key={item.to} item={item} />
-            ))}
-        </div>
-      </nav>
-
-      <div className="border-t border-line/60 px-5 py-5">
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-dim">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-300/80 shadow-[0_0_10px_rgba(110,231,183,0.7)]" />
-          {t('ask.shieldActive')}
-        </div>
-        <p className="mt-3 text-[10px] tracking-[0.14em] text-dim/70">v0.1.0 · LOCAL FIRST</p>
-      </div>
-    </div>
+    <nav className="hidden items-center gap-1 lg:flex" aria-label={t('nav.primary')}>
+      {items.map((item) => (
+        <TopNavLink key={item.to} item={item} />
+      ))}
+    </nav>
   )
 }
 
-function SidebarLink({ item }: { item: NavItem }) {
+function TopNavLink({ item }: { item: NavItem }) {
   const { t } = useI18n()
-  const Icon = item.icon
   const location = useLocation()
   const active = item.match(location.pathname)
   return (
     <NavLink to={item.to} className="nav-link" data-active={active}>
-      <Icon size={16} strokeWidth={1.8} />
-      <span className="truncate">{t(item.labelKey)}</span>
+      <item.icon size={13} strokeWidth={2.1} />
+      <span>{t(item.labelKey)}</span>
     </NavLink>
   )
 }
@@ -193,27 +144,27 @@ function MobileNav() {
   const items = NAV_ITEMS.filter((item) => item.mobile)
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-[rgba(6,4,17,0.88)] backdrop-blur-2xl lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line/80 bg-[#07060b]/95 backdrop-blur-md lg:hidden"
       aria-label={t('nav.primary')}
       style={{ paddingBottom: 'var(--safe-bottom)' }}
     >
-      <div className="grid grid-cols-5">
+      <div className="mx-auto grid max-w-lg grid-cols-5">
         {items.map((item) => {
-          const Icon = item.icon
           const active = item.match(location.pathname)
           return (
             <Link
               key={item.to}
               to={item.to}
-              className={`relative flex flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-[9px] font-medium tracking-wide transition-colors ${
-                active ? 'text-cyan-100' : 'text-mist/75'
+              data-active={active}
+              className={`relative flex flex-col items-center gap-1 px-0.5 pb-2 pt-2 text-[8.5px] font-extrabold uppercase tracking-[0.04em] transition-colors ${
+                active ? 'text-comic-yellow' : 'text-mist/70'
               }`}
             >
               {active && (
-                <span className="absolute top-0 h-0.5 w-8 rounded-full bg-gradient-to-r from-cyan-300 to-violet-400 shadow-[0_0_12px_rgba(110,231,249,0.6)]" />
+                <span className="absolute top-0 h-[3px] w-9 bg-comic-yellow shadow-[0_2px_0_rgba(0,0,0,0.8)]" />
               )}
-              <Icon size={18} strokeWidth={active ? 2.1 : 1.7} />
-              <span className="max-w-full truncate">{t(item.labelKey)}</span>
+              <item.icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+              <span className="max-w-full truncate">{t(item.shortKey ?? item.labelKey)}</span>
             </Link>
           )
         })}
@@ -225,52 +176,56 @@ function MobileNav() {
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const section = useSectionLabel()
-  const reduceMotion = usePrefsStore((state) => state.reduceMotion)
 
   useEffect(() => {
     document.title = `${t(section)} · ${t('brand.name')}`
   }, [section, t])
 
   return (
-    <div className={`relative z-10 min-h-dvh ${reduceMotion ? '' : ''}`}>
-      <SidebarNav />
+    <div className="relative z-10 min-h-dvh">
+      <header className="sticky top-0 z-30 border-b-2 border-line/80 bg-[#08070c]/92 backdrop-blur-md">
+        <div className="mx-auto flex h-[62px] w-full max-w-[var(--page-width)] items-center justify-between gap-3 px-3 sm:px-5 lg:px-8">
+          <Link to="/" className="group flex min-w-0 items-center gap-2.5" aria-label={t('brand.name')}>
+            <Sigil size={32} className="shrink-0 transition-transform group-hover:rotate-6" />
+            <span className="min-w-0 leading-none">
+              <span className="block truncate font-display text-[17px] tracking-[0.04em] text-star">
+                BEYOND THE PANELS
+              </span>
+              <span className="mt-1 hidden text-[8px] font-extrabold uppercase tracking-[0.19em] text-mist/60 sm:block">
+                {t('brand.kicker')}
+              </span>
+            </span>
+          </Link>
 
-      <div className="lg:pl-[var(--sidebar-width)]">
-        <header className="sticky top-0 z-30 border-b border-line/40 bg-[rgba(5,3,15,0.55)] backdrop-blur-xl">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-9">
-            <div className="flex min-w-0 items-center gap-3 lg:hidden">
-              <Sigil size={30} />
-              <div className="min-w-0">
-                <p className="font-display text-[10px] font-semibold tracking-[0.2em] text-star">
-                  BEYOND THE PANELS
-                </p>
-                <p className="truncate text-[10px] tracking-[0.12em] text-mist/70">{t(section)}</p>
-              </div>
-            </div>
+          <TopNav />
 
-            <div className="hidden items-center gap-3 lg:flex">
-              <span className="eyebrow">{t('brand.kicker')}</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2.5">
-              <UsageChip />
-              <LanguageToggle />
-              <Link
-                to="/settings"
-                className="icon-btn"
-                aria-label={t('nav.settings')}
-                title={t('nav.settings')}
-              >
-                <Settings2 size={17} />
-              </Link>
-            </div>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <UsageChip />
+            <LanguageToggle />
+            <Link
+              to="/usage"
+              className="icon-btn h-8 w-8 sm:hidden"
+              aria-label={t('nav.usage')}
+              title={t('nav.usage')}
+            >
+              <Activity size={15} />
+            </Link>
+            <Link
+              to="/settings"
+              className="icon-btn h-8 w-8"
+              aria-label={t('nav.settings')}
+              title={t('nav.settings')}
+            >
+              <Settings2 size={16} />
+            </Link>
           </div>
-        </header>
+        </div>
+        <div className="comic-panel-strip h-[3px] opacity-55" />
+      </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-40 pt-6 sm:px-6 lg:px-9 lg:pb-32 lg:pt-9">
-          {children}
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-[var(--page-width)] px-3 pb-36 pt-5 sm:px-5 sm:pt-7 lg:px-8 lg:pb-28 lg:pt-9">
+        {children}
+      </main>
 
       <MobileNav />
     </div>

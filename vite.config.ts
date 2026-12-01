@@ -38,8 +38,8 @@ export default defineConfig({
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
         orientation: 'any',
-        background_color: '#05030f',
-        theme_color: '#05030f',
+        background_color: '#08070c',
+        theme_color: '#08070c',
         categories: ['books', 'entertainment', 'music'],
         icons: [
           {
@@ -79,7 +79,7 @@ export default defineConfig({
       workbox: {
         // App shell + hashed assets only. Audio files are intentionally NOT
         // precached: they can be large and are streamed on demand.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         globIgnores: ['audio/**'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
