@@ -544,6 +544,8 @@ export const es: Messages = {
     'Un compañero de lectura cósmico original. Sin afiliación con Marvel. Los nombres de personajes y series pertenecen a sus respectivos propietarios.',
   'settings.saved': 'Las preferencias se guardan solas.',
   'settings.cleared': 'Datos locales borrados.',
+  'settings.madeBy': 'Creado por',
+  'settings.sourceCode': 'Código fuente',
   'settings.revealWarning': 'Cambiar esto solo afecta a las respuestas futuras.',
   'settings.modelNote': 'Ahora mismo usa Llama 3.2 11B Vision a través de tu Worker de Cloudflare.',
   'settings.storageUnavailable': 'El almacenamiento local no está disponible en este navegador.',

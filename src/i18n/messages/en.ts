@@ -533,6 +533,8 @@ export const en = {
     'An original cosmic reading companion. Not affiliated with Marvel. Character and series names belong to their respective owners.',
   'settings.saved': 'Preferences save automatically.',
   'settings.cleared': 'Local data cleared.',
+  'settings.madeBy': 'Made by',
+  'settings.sourceCode': 'Source code',
   'settings.revealWarning': 'Changing this affects future answers only.',
   'settings.modelNote': 'Currently using Llama 3.2 11B Vision through your Cloudflare Worker.',
   'settings.storageUnavailable': 'Local storage is unavailable in this browser.',

@@ -32,6 +32,7 @@ import { usePrefsStore } from '@/store/prefs'
 import { useUsageStore } from '@/store/usage'
 import { useInstallPrompt } from '@/pwa/install'
 import { formatBytes } from '@/lib/format'
+import { APP_VERSION, GITHUB_URL, GITHUB_USER, REPOSITORY_URL } from '@/lib/appInfo'
 import { notify } from '@/store/toast'
 import { REVEAL_LEVELS, TRANSLATION_LANGUAGES, LANGUAGE_NAMES } from '@shared/types'
 
@@ -174,7 +175,7 @@ export default function SettingsPage() {
           ) : (
             <span className="chip">
               <Check size={10} />
-              {install.standalone ? t('settings.installed') : t('settings.version') + ' 0.1.0'}
+              {install.standalone ? t('settings.installed') : `${t('settings.version')} ${APP_VERSION}`}
             </span>
           )
         }
@@ -578,9 +579,38 @@ export default function SettingsPage() {
             <div>
               <p className="eyebrow">{t('settings.about')}</p>
               <p className="mt-2 text-[11.5px] leading-relaxed text-mist/60">{t('settings.aboutBody')}</p>
-              <p className="mt-3 text-[10px] uppercase tracking-[0.16em] text-dim/60">
-                {t('settings.version')} 0.1.0 · MIT
-              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-mist/45">
+                <a
+                  href={REPOSITORY_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-comic-yellow"
+                >
+                  {t('settings.version')} {APP_VERSION}
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {t('settings.madeBy')}{' '}
+                  <a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-mist/65 hover:text-comic-yellow"
+                  >
+                    {GITHUB_USER}
+                  </a>
+                </span>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={REPOSITORY_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-comic-yellow"
+                >
+                  {t('settings.sourceCode')}
+                </a>
+              </div>
             </div>
           </div>
         </section>

@@ -1,5 +1,14 @@
 # Sound Dimension audio assets
 
+> Planning note: the full music strategy — licensing, AI-generated music,
+> variants/stems and scale — lives in
+> [`docs/MUSIC_PIPELINE.md`](../../docs/MUSIC_PIPELINE.md). Read it before adding a
+> soundtrack or committing audio.
+>
+> Personal Marvel soundtrack recordings and effects may be used **locally** via
+> the in-app library, but they cannot be committed or redistributed with the
+> project unless you own the rights.
+
 The app ships **without audio files** so that every track can be licensed and
 credited properly. The interface, mixer, crossfades and local-file workflow are
 fully functional without them.

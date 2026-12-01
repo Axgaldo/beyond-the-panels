@@ -1,5 +1,15 @@
 # Beyond the Panels
 
+[![Version](https://img.shields.io/badge/version-v0.1.0-ffcd4a?style=flat-square)](https://github.com/Axgaldo/beyond-the-panels)
+[![Live](https://img.shields.io/badge/live-GitHub%20Pages-ff5c9d?style=flat-square)](https://axgaldo.github.io/beyond-the-panels/)
+[![Pages build](https://img.shields.io/github/actions/workflow/status/Axgaldo/beyond-the-panels/deploy.yml?branch=main&label=pages%20build&style=flat-square)](https://github.com/Axgaldo/beyond-the-panels/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-f7f0e2?style=flat-square)](LICENSE)
+[![PWA](https://img.shields.io/badge/PWA-installable-6ee7a0?style=flat-square)](https://axgaldo.github.io/beyond-the-panels/)
+
+**Live app:** [axgaldo.github.io/beyond-the-panels](https://axgaldo.github.io/beyond-the-panels/)  
+**Source:** [github.com/Axgaldo/beyond-the-panels](https://github.com/Axgaldo/beyond-the-panels)  
+**Made by:** [Axgaldo](https://github.com/Axgaldo)
+
 An installable, cosmic reading companion for Marvel comics: a continuous
 ambient soundscape for the page in your hands, and **The Watcher** — a
 multimodal assistant that translates pages and answers questions without
@@ -24,6 +34,9 @@ spoilers.
 - Audio is not bundled yet. Assign files from your own library in the app
   (stored in IndexedDB, never uploaded) or drop licensed files into
   `public/audio` — see [`public/audio/README.md`](public/audio/README.md).
+- Music strategy, AI-generation licensing questions and the planned
+  variants/stems pipeline are documented in
+  [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md).
 
 ### The Watcher
 
@@ -133,6 +146,19 @@ npm run worker:deploy
 The workflow runs typecheck and tests, builds with the correct repository base
 path, and deploys `dist`. Hash routing means no 404 fallback is required.
 
+## Music & licensing
+
+No soundtrack is bundled yet. The app ships with a clearly labelled **Demo**
+library and lets you attach local files from your own collection (stored in
+IndexedDB, never uploaded). Personal Marvel recordings are fine for local
+experimentation, but they cannot be committed or served from the public app
+without redistribution rights.
+
+The proposed pipeline for original music — calm/rise/peak variants, stems,
+AI-generation licensing questions, loudness targets, file budgets and scaling —
+lives in [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md). The original project
+rule (“do not generate music with AI”) remains in force until explicitly changed.
+
 ## Privacy & caching
 
 - Pages are compressed in the browser (long edge 1700 px) and sent only to your
@@ -159,6 +185,8 @@ cache hits spend no tokens.
 - [`worker/README.md`](worker/README.md) — Cloudflare Worker setup and safeguards.
 - [`public/audio/README.md`](public/audio/README.md) — audio slots, licensing and
   attribution.
+- [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md) — soundtrack strategy,
+  variants, licensing decision and production pipeline.
 
 ## License
 

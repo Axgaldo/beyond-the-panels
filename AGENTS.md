@@ -43,6 +43,10 @@ UI assets are used.
   **committed locally but not pushed**; the developer pushes with GitHub Desktop.
   Pages currently serves the previous commit until that push; the Worker is
   already live with the latest backend.
+- **Pending local commit (not yet pushed):** README badges (version, live, Pages
+  build, licence, PWA), Settings links to the repository and GitHub profile, the
+  build version injected from `package.json` (`__APP_VERSION__` →
+  `src/lib/appInfo.ts`), and `docs/MUSIC_PIPELINE.md`.
 - Visual direction: flat comic minimalism. Soft 1px panel borders, 16–18px radii,
   no textures, no sunbursts, no stacked decorations. Bangers is used only for
   display headings; Inter handles all UI. Yellow and pink are the only loud
@@ -60,7 +64,12 @@ UI assets are used.
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
   the client for immediate feedback; 32 unit tests pass.
-- Documentation: this file + `README.md` + `public/audio/README.md`.
+- Documentation: this file + `README.md` + `public/audio/README.md` +
+  `docs/MUSIC_PIPELINE.md`.
+- Music strategy: documented but **not decided/implemented**. No AI music has been
+  generated. OpenCode Go exposes chat/image models only; audio requires a
+  specialised service, a composer or a licensed library. Personal Marvel tracks
+  remain local-only.
 - Visual reference: `docs/reference/space-reference.jfif` is a mood board only;
   it is not loaded by the app and no Marvel artwork is used.
 - Git: `origin` is configured to `Axgaldo/beyond-the-panels`. Only local commits
@@ -81,7 +90,9 @@ UI assets are used.
 - Spoil protection cannot be prompt-only. Keep the pre-inference gate and the
   post-inference guard intact.
 - Never infer reading progress from a character/series identification.
-- Sound is an ambient experience, not an SFX board. No AI-generated music.
+- Sound is an ambient experience, not an SFX board. **Do not generate music with
+  AI unless the owner explicitly changes this rule**; see
+  `docs/MUSIC_PIPELINE.md` for the pending decision and licensing requirements.
 - Default UI language English; Spanish selectable. Cosmic visual identity.
 - Fully installable PWA.
 - Do not push. Commit locally with clear messages.
@@ -155,6 +166,7 @@ worker/
 tests/policy.test.ts           Policy, guard, normalisation, catalogue, i18n, pricing
 scripts/generate-icons.mjs     Rebuilds PNG icons from the SVG sigil
 scripts/generate-ambience-art.mjs  Rebuilds the original ambience WebP backgrounds
+docs/MUSIC_PIPELINE.md         Music creation, licensing, variants and scaling plan
 ```
 
 ## 6. Architecture notes
@@ -471,25 +483,29 @@ global rate-limit behaviour.
 
 Priority order:
 
-1. Push the pending local commit (unified Watcher + simplified UI + performance
-   instrumentation) with GitHub Desktop so Pages serves the latest frontend; the
-   Worker is already live with the compact translation prompt and reuse logic.
-2. Evaluate model quality. Llama 3.2 11B is economical but occasionally
+1. Decide the music source and licensing route. Read
+   `docs/MUSIC_PIPELINE.md`, choose licensed/commissioned/AI-generated/local-only,
+   and record the decision before generating or committing any track.
+2. Push the pending local commit (unified Watcher + simplified UI + performance
+   instrumentation + README/app links) with GitHub Desktop so Pages serves the
+   latest frontend; the Worker is already live with the compact translation prompt
+   and reuse logic.
+3. Evaluate model quality. Llama 3.2 11B is economical but occasionally
    hallucinates expressions/characters and makes grammar errors. If quality is
    insufficient, A/B test `@cf/meta/llama-4-scout-17b-16e-instruct` or
    `@cf/mistralai/mistral-small-3.1-24b-instruct` by changing `VISION_MODEL` and
    redeploying; re-check JSON behaviour and neuron cost. Keep the spoiler gates.
-3. Add the licensed audio library and credits; audit loops/gain consistency and
+4. Add the licensed audio library and credits; audit loops/gain consistency and
    verify a real music crossfade with two full-length tracks. Listen on headphones
    and phone speakers, then tune preset gains. Remove Demo labels per slot as real
    files become available.
-4. If perceived speed is still a problem, prototype streaming with a tolerant
+5. If perceived speed is still a problem, prototype streaming with a tolerant
    incremental JSON parser behind a flag; do not replace the reliable structured
    path without measuring completion quality.
-5. Consider `README` screenshots once the final visual pass is done.
-6. Consider persisting the current Watcher page across reloads (image id) and an
+6. Consider `README` screenshots once the final visual pass is done.
+7. Consider persisting the current Watcher page across reloads (image id) and an
    export/import for reading sessions (JSON) — not requested yet.
-7. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
+8. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
    globally accurate limits if usage grows; current limiter is per isolate.
 
 ## 14. Known limitations (honest list)
