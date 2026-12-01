@@ -9,9 +9,10 @@
 > the in-app library, but they cannot be committed or redistributed with the
 > project unless you own the rights.
 
-The app ships **without audio files** so that every track can be licensed and
-credited properly. The interface, mixer, crossfades and local-file workflow are
-fully functional without them.
+The app currently bundles **15 of 18 slots**: 11 music tracks and 4 ambience
+layers (see [`CREDITS.md`](CREDITS.md)). The remaining three — `comedy-starlight-farce`,
+`ambience-fire` and `ambience-city` — fall back to the Demo state until a suitable
+file is added.
 
 ## Two ways to add audio
 
@@ -66,19 +67,23 @@ attribution in this file.
 - **Seamless loops.** Music and ambience loops should not contain silence at the
   start/end; the engine uses native `loop`.
 - **Length.** Music 2–6 minutes; ambience 1–5 minutes.
-- **Loudness.** Normalise roughly to −16 LUFS integrated, peak ≤ −1 dBTP, so the
-  mixer does not need per-file gain correction.
-- **Format.** MP3 192–320 kbps for size, or OGG Vorbis. Avoid files over ~15 MB.
+- **Loudness.** Normalise to −16 LUFS integrated for music and −20 LUFS for
+  ambience, true peak ≤ −1.5 dBTP, so the mixer does not need per-file gain
+  correction.
+- **Format.** MP3 (LAME 160 kbps music, 128 kbps ambience) at 44.1 kHz stereo.
+  OGG Vorbis is acceptable but Safari support is inconsistent.
+- **Size.** Avoid files over ~10 MB; the whole library should stay well under
+  100 MB.
 - **Attribution.** Record title, author, source URL, licence and any required
-  credit below.
+  credit in [`CREDITS.md`](CREDITS.md).
 
 ## Credits
 
-Add a row for every bundled file:
+Everything bundled is listed in [`CREDITS.md`](CREDITS.md), with the original file
+name, author, title, source and duration. Add a row there whenever a slot changes.
 
-| Slot | Title | Author | Source | Licence |
-| --- | --- | --- | --- | --- |
-| _none yet_ | | | | |
-
-> Do not generate music with AI for this project. Use properly licensed music
-> and sound recordings, and keep the licence proof with the repository.
+> **AI music decision (2026-12-01):** the owner approved original music generated
+> with Treblo and licensed Pixabay recordings. AI tracks are allowed only when the
+> provider's plan grants downloads and commercial/redistribution rights, and they
+> are credited as AI-generated. Do not use "in the style of" prompts that imitate
+> a named artist or a protected theme.

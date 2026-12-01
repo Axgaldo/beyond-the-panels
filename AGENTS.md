@@ -57,12 +57,13 @@ UI assets are used.
   questions send the image once and then use a page digest.
 - Sound Dimension is player-first: a single now-playing/mixer card, six large
   ambience panels with original vector art, compact presets and a separate mixer
-  sheet. Audio is organised locally (11 music + 5 ambience slots, renamed to the
-  catalogue ids, sources in `public/audio/CREDITS.md`) but **not committed yet**;
-  the two empty slots show Demo and never fake playback.
-- Audio: complete engine/UI. Sixteen slots are filled locally from Pixabay and
-  Treblo and named after the catalogue ids; `audio-working/` holds the rest
-  (gitignored). Not committed until the size strategy is decided.
+  sheet. Audio is bundled: 11 music tracks and 4 ambience layers (Pixabay +
+  Treblo), compressed to 160/128 kbps and credited in
+  `public/audio/CREDITS.md`; the three empty slots show Demo and never fake
+  playback.
+- Audio: complete engine/UI. Eleven music tracks and four ambience layers are
+  committed (~48 MB total); `audio-working/` keeps the uncompressed originals and
+  the unused candidates (gitignored).
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
   the client for immediate feedback; 32 unit tests pass.
@@ -92,9 +93,10 @@ UI assets are used.
 - Spoil protection cannot be prompt-only. Keep the pre-inference gate and the
   post-inference guard intact.
 - Never infer reading progress from a character/series identification.
-- Sound is an ambient experience, not an SFX board. **Do not generate music with
-  AI unless the owner explicitly changes this rule**; see
-  `docs/MUSIC_PIPELINE.md` for the pending decision and licensing requirements.
+- Sound is an ambient experience, not an SFX board. The owner approved
+  AI-generated music (Treblo) on 2026-12-01, so it is allowed, but every file
+  needs a recorded licence/credit and no prompt may imitate a named artist or a
+  protected theme. See `docs/MUSIC_PIPELINE.md`.
 - Default UI language English; Spanish selectable. Cosmic visual identity.
 - Fully installable PWA.
 - Do not push. Commit locally with clear messages.
@@ -487,22 +489,19 @@ global rate-limit behaviour.
 
 Priority order:
 
-1. Decide the music source and licensing route. Read
-   `docs/MUSIC_PIPELINE.md`, choose licensed/commissioned/AI-generated/local-only,
-   and record the decision before generating or committing any track.
-2. Push the pending local commit (unified Watcher + simplified UI + performance
-   instrumentation + README/app links) with GitHub Desktop so Pages serves the
-   latest frontend; the Worker is already live with the compact translation prompt
-   and reuse logic.
+1. Finish the audio library: fill `comedy-starlight-farce`, `ambience-fire` and
+   `ambience-city`, then audit loops, gain consistency and a real crossfade
+   between two full-length tracks on headphones and phone speakers.
+2. Push the pending local commits (unified Watcher, UI simplification, README/app
+   links, bundled audio) with GitHub Desktop so Pages serves the latest frontend;
+   the Worker is already live with the compact translation prompt and reuse logic.
 3. Evaluate model quality. Llama 3.2 11B is economical but occasionally
    hallucinates expressions/characters and makes grammar errors. If quality is
    insufficient, A/B test `@cf/meta/llama-4-scout-17b-16e-instruct` or
    `@cf/mistralai/mistral-small-3.1-24b-instruct` by changing `VISION_MODEL` and
    redeploying; re-check JSON behaviour and neuron cost. Keep the spoiler gates.
-4. Add the licensed audio library and credits; audit loops/gain consistency and
-   verify a real music crossfade with two full-length tracks. Listen on headphones
-   and phone speakers, then tune preset gains. Remove Demo labels per slot as real
-   files become available.
+4. Tune preset gains now that real tracks exist, and check the mix under dialogue
+   (a voice-over page) before calling the soundscape done.
 5. If perceived speed is still a problem, prototype streaming with a tolerant
    incremental JSON parser behind a flag; do not replace the reliable structured
    path without measuring completion quality.
@@ -537,8 +536,8 @@ Priority order:
   persisted.
 - Only one active page is analysed at a time; up to 8 pages can be queued and
   translated sequentially for glossary consistency.
-- Sound: 16 of 18 slots are filled locally but not committed; the two empty slots
-  (`comedy-starlight-farce`, `ambience-city`) stay Demo.
+- Sound: 15 of 18 slots are bundled; `comedy-starlight-farce`, `ambience-fire`
+  and `ambience-city` stay Demo until a suitable file is added.
 - Spoiler leak detection is regex-based and deliberately conservative; it may
   occasionally redact a benign sentence. A redacted answer falls back to visible
   observations when possible.
@@ -576,9 +575,13 @@ Priority order:
   latency win available without changing the model.
 - **Compact Quick prompt**: translation-only output (bubbles + terminology) reduces
   prompt/output overhead without losing reading order in tested pages.
-- **Demo audio**: a slot without a file is labelled Demo and opens the local
-  library; never fake playback. The big banner is reserved for a completely empty
-  library.
+- **AI music allowed (2026-12-01)**: the owner replaced the original "no
+  AI-generated music" rule after testing Treblo. The library mixes licensed
+  Pixabay recordings with original AI tracks, all credited in
+  `public/audio/CREDITS.md`. Licensing and "no style imitation" still apply.
+- **Audio compressed, not trimmed**: full-length tracks are kept because the user
+  prefers to preserve material; 160/128 kbps MP3 with loudness normalisation takes
+  the library from 215 MB of downloads to ~48 MB bundled.
 - **Top nav + mobile bottom bar**: the old 248px sidebar consumed space and felt
   like a dashboard. Desktop uses a slim top bar; mobile uses four short tabs.
 - **Mixer as a bottom sheet**: keeps the Sound page focused on big ambience panels

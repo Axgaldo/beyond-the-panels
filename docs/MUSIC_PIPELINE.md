@@ -1,16 +1,17 @@
 # Music & soundscape strategy
 
-**Status: proposal pending an explicit product decision. No AI-generated music
-has been created or added.**
+**Status: decided and partially implemented (2026-12-01).** The owner changed the
+original "no AI-generated music" rule and approved a mixed library: licensed
+Pixabay recordings plus original tracks generated with Treblo. Fifteen of the
+eighteen slots are bundled; see [`../public/audio/CREDITS.md`](../public/audio/CREDITS.md).
 
-The original brief for Beyond the Panels says:
+The original brief for Beyond the Panels said:
 
 > Use appropriately licensed music and sound assets. Do not generate music with AI.
 
-That constraint is still in force. This document lays out what it would take to
-produce an original, continuous soundtrack, including the AI-music option, so the
-owner can decide whether to change the rule. Do not generate or commit music
-until that decision is recorded here.
+The AI rule was replaced by the decision above; licensing and redistribution
+checks still apply to every file. Do not add a track without recording its
+author, source, licence and date here or in the credits file.
 
 ## 1. Goal
 
@@ -160,11 +161,13 @@ They never enter the repo and never leave the device.
 
 ### Phase 0 — decision
 
-- [ ] Owner decides whether the “no AI-generated music” rule changes.
-- [ ] Choose the source: licensed library, commission, AI music service, or local
-      personal tracks only.
-- [ ] Approve the exact licence and redistribution model.
-- [ ] Record the decision in this document and AGENTS.md.
+- [x] Owner decides whether the "no AI-generated music" rule changes. **Changed**
+      2026-12-01: AI-generated tracks are allowed.
+- [x] Choose the source: licensed Pixabay recordings plus original Treblo tracks.
+- [x] Approve the exact licence and redistribution model: Pixabay Content License
+      and the owner's Treblo plan; credits recorded per file.
+- [x] Record the decision in this document, `public/audio/CREDITS.md` and
+      `AGENTS.md`.
 
 ### Phase 1 — creative brief per track
 
