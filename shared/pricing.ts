@@ -21,7 +21,7 @@ export const MODEL_PRICING = {
  * image and the model's tiling; this conservative constant is used only to
  * keep the local monitor honest about being an estimate.
  */
-export const IMAGE_TOKEN_ESTIMATE = 1400
+export const IMAGE_TOKEN_ESTIMATE = 6000
 
 export function estimateTokens(text: string): number {
   // ~4 characters per token is a reliable rough estimate for English/Spanish.

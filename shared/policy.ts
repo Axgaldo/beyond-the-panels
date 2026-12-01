@@ -29,6 +29,22 @@ const FUTURE_SPOILER_PATTERNS: RegExp[] = [
   /\b(?:secret\s+identity|unmasked|true\s+identity|real\s+identity)\b/i,
   /\bspoiler/i,
   /\b(?:future|upcoming)\s+(?:events|issues|plot|story|arc)\b/i,
+  /\bwhat\s+(?:will|could|might|would)\s+happen\b/i,
+  /\bwhat(?:'s| is)\s+next\b/i,
+  /\bhow\s+will\s+(?:this|that|it|they|the\s+\w+)\s+(?:affect|impact|change)\b/i,
+  /\bhow\s+will\s+[^?]{0,80}\s+(?:respond|react|handle|deal)\b/i,
+  /\bwhat\s+(?:do\s+you\s+think|might|could)\b[^?]{0,80}\b(?:happen|respond|react|next)\b/i,
+  /\bimpact\s+the\s+(?:story|plot|narrative)\b/i,
+  /\b(?:story|plot)'?s\s+progression\b/i,
+  /\b(?:predict|speculate\s+about)\s+(?:the\s+)?(?:future|story|plot)\b/i,
+  /\b(?:something|events?|things?)\s+(?:is|are|was|were)\s+about\s+to\s+(?:happen|unfold|occur|begin)\b/i,
+  /\babout\s+to\s+(?:happen|unfold|occur|begin)\b/i,
+  /\bwhat\s+is\s+about\s+to\s+happen\b/i,
+  /\bqué\s+(?:está|va)\s+a\s+punto\s+de\s+pasar\b/i,
+  /\bqué\s+(?:podría|puede|va\s+a)\s+pasar\b/i,
+  /\bqué\s+(?:viene|vendrá)\s+(?:después|luego)\b/i,
+  /\bcómo\s+(?:afectará|impactará|cambiará)\s+(?:la\s+historia|el\s+argumento)\b/i,
+  /\bqué\s+(?:podría|puede)\s+significar\s+para\s+los\s+personajes\b/i,
   /\bqué\s+(?:pasa|ocurre|pasará|ocurre\s+después)\s+(?:después|luego|más\s+adelante)\b/i,
   /\b(?:siguiente|próximo)\s+(?:n[uú]mero|cap[ií]tulo|volumen|p[aá]gina|c[oó]mic)\b/i,
   /\b(?:el\s+)?(?:final|desenlace|n[uú]mero\s+final)\b/i,
@@ -182,8 +198,12 @@ export function guardWatcherAnswer(
     followUp: answer.followUp ? sanitizeUserText(answer.followUp, 240) : undefined,
     suggestedQuestions: (answer.suggestedQuestions ?? [])
       .map((q) => sanitizeUserText(q, 160))
-      .filter(Boolean)
+      .filter((q) => q.length > 0 && !asksAboutFuture(q))
       .slice(0, 3),
+  }
+
+  if (sanitized.followUp && asksAboutFuture(sanitized.followUp)) {
+    sanitized.followUp = undefined
   }
 
   const combined = [sanitized.answer, ...sanitized.observations, ...sanitized.identifications.map((i) => i.claim)].join(' ')
@@ -195,9 +215,13 @@ export function guardWatcherAnswer(
     sanitized.spoilerRisk = 'high'
     sanitized.identifications = []
     if (!sanitized.answer) {
-      return {
-        answer: safeRefusal(),
-        gate: { decision: 'refuse', reason: 'future-spoiler', code: 'ask-guard-redacted' },
+      if (sanitized.observations.length > 0) {
+        sanitized.answer = `On this page: ${sanitized.observations.slice(0, 3).join(' ')}`
+      } else {
+        return {
+          answer: safeRefusal(),
+          gate: { decision: 'refuse', reason: 'future-spoiler', code: 'ask-guard-redacted' },
+        }
       }
     }
     return {
@@ -253,8 +277,9 @@ export function safeRefusal(): WatcherAnswer {
 
 /** Validate/normalise the model output before the guard runs. */
 export function parseWatcherAnswer(raw: unknown): WatcherAnswer | null {
-  if (!raw || typeof raw !== 'object') return null
-  const value = raw as Record<string, unknown>
+  const candidate = Array.isArray(raw) ? raw.find((item) => item && typeof item === 'object') : raw
+  if (!candidate || typeof candidate !== 'object') return null
+  const value = candidate as Record<string, unknown>
   const answer = typeof value.answer === 'string' ? value.answer.trim() : ''
   if (!answer) return null
 
@@ -290,7 +315,175 @@ export function parseWatcherAnswer(raw: unknown): WatcherAnswer | null {
     identifications: identifications.slice(0, 6),
     basis,
     spoilerRisk,
-    followUp: typeof value.followUp === 'string' && value.followUp.trim() ? value.followUp.trim() : undefined,
+    followUp:
+      typeof value.followUp === 'string' && value.followUp.trim() && !asksAboutFuture(value.followUp)
+        ? value.followUp.trim()
+        : undefined,
+    suggestedQuestions: suggestedQuestions.filter((question) => !asksAboutFuture(question)),
+  }
+}
+
+type SectionKey =
+  | 'answer'
+  | 'observations'
+  | 'identifications'
+  | 'basis'
+  | 'spoilerRisk'
+  | 'followUp'
+  | 'suggestedQuestions'
+
+const SECTION_KEYS: Record<string, SectionKey> = {
+  answer: 'answer',
+  observation: 'observations',
+  observations: 'observations',
+  identification: 'identifications',
+  identifications: 'identifications',
+  basis: 'basis',
+  spoilerrisk: 'spoilerRisk',
+  'spoiler risk': 'spoilerRisk',
+  'spoiler-risk': 'spoilerRisk',
+  followup: 'followUp',
+  'follow up': 'followUp',
+  'follow-up': 'followUp',
+  suggestedquestion: 'suggestedQuestions',
+  suggestedquestions: 'suggestedQuestions',
+  'suggested questions': 'suggestedQuestions',
+}
+
+const SECTION_RE =
+  /^\s*(?:\*{1,2}|#{1,4}\s*)?(answer|observations?|identifications?|basis|spoiler[\s_-]?risk|follow[\s_-]?up|suggested[\s_-]?questions?)\s*(?:\*{1,2})?\s*:?\s*(.*)$/i
+
+function cleanMarkdownLine(line: string): string {
+  return line
+    .replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^\s*#+\s*/, '')
+    .trim()
+}
+
+function splitLines(value: string): string[] {
+  return value
+    .split(/\r?\n+/)
+    .map(cleanMarkdownLine)
+    .filter((line) => line.length > 0 && !/^(?:none|n\/a|ninguno|ninguna)$/i.test(line))
+}
+
+/**
+ * Llama 3.2 Vision reliably ignores strict JSON schemas for longer answers and
+ * returns labelled prose instead. This parser accepts that shape (and plain
+ * prose as a last resort) while preserving the same structured safeguards.
+ */
+export function parseWatcherAnswerText(raw: string): WatcherAnswer | null {
+  const text = raw.replace(/\r\n/g, '\n').trim()
+  if (!text) return null
+
+  const sections: Partial<Record<SectionKey, string[]>> = {}
+  let current: SectionKey | null = null
+  const preface: string[] = []
+
+  for (const line of text.split('\n')) {
+    const match = SECTION_RE.exec(line)
+    if (match) {
+      const label = match[1].toLowerCase().replace(/\s+/g, ' ').trim()
+      const key = SECTION_KEYS[label] ?? SECTION_KEYS[label.replace(/[\s_-]+/g, '')]
+      if (key) {
+        current = key
+        const rest = cleanMarkdownLine(match[2])
+        if (!sections[key]) sections[key] = []
+        if (rest) sections[key]!.push(rest)
+        continue
+      }
+    }
+    if (current) {
+      if (line.trim()) sections[current]!.push(line)
+    } else if (line.trim()) {
+      preface.push(line)
+    }
+  }
+
+  const sectionText = (key: SectionKey): string => (sections[key] ?? []).join('\n').trim()
+  const sectionLines = (key: SectionKey): string[] => splitLines(sectionText(key))
+
+  let answer = sectionText('answer')
+    .replace(/^(?:the\s+answer(?:\s+to\s+the\s+reader'?s\s+question)?\s*(?:is)?\s*:\s*)/i, '')
+    .split(/\n+/)
+    .map(cleanMarkdownLine)
+    .filter(Boolean)
+    .join(' ')
+    .trim()
+
+  const observations = sectionLines('observations')
+    .map((line) => sanitizeUserText(line, 320))
+    .filter(Boolean)
+    .slice(0, 8)
+
+  const identifications: WatcherIdentification[] = sectionLines('identifications')
+    .map((line) => {
+      const [claimPart, confidencePart] = line.split('|').map((part) => part.trim())
+      const claim = sanitizeUserText(claimPart ?? '', 220)
+      const confidence = toConfidence(
+        confidencePart ?? /\((high|medium|low)\)/i.exec(line)?.[1]?.toLowerCase(),
+      )
+      return { claim, confidence }
+    })
+    .filter((item) => item.claim.length > 0)
+    .slice(0, 6)
+
+  if (!answer) {
+    // Llama often omits the ANSWER block. Synthesise a concise response from
+    // the evidence it did provide instead of failing the whole request.
+    answer = [
+      ...observations,
+      ...identifications.map((identification) => identification.claim),
+    ]
+      .join(' ')
+      .trim()
+  }
+  if (!answer) {
+    answer = preface.map(cleanMarkdownLine).filter(Boolean).join(' ').trim()
+  }
+  if (!answer) return null
+
+  const firstChoice = (value: string): string => value.split('|')[0]?.trim().toLowerCase() ?? ''
+
+  const basisRaw = firstChoice(sectionText('basis'))
+  const basis: WatcherAnswer['basis'] = /unconfirm|no\s+confirm|sin\s+confirm/.test(basisRaw)
+    ? 'unconfirmed'
+    : /identif/.test(basisRaw)
+      ? 'identified'
+      : /observ/.test(basisRaw)
+        ? 'observed'
+        : identifications.length > 0
+          ? 'identified'
+          : 'observed'
+
+  const riskRaw = firstChoice(sectionText('spoilerRisk'))
+  const spoilerRisk: WatcherAnswer['spoilerRisk'] = /high|alto/.test(riskRaw)
+    ? 'high'
+    : /possible|posible/.test(riskRaw)
+      ? 'possible'
+      : /none|ninguno|ninguna|no\s+risk/.test(riskRaw)
+        ? 'none'
+        : 'possible'
+
+  const followUpRaw = sectionText('followUp')
+  const followUp =
+    followUpRaw && !/^(?:none|n\/a|ninguno|ninguna)$/i.test(followUpRaw) && !asksAboutFuture(followUpRaw)
+      ? sanitizeUserText(followUpRaw, 240)
+      : undefined
+
+  const suggestedQuestions = sectionLines('suggestedQuestions')
+    .map((question) => sanitizeUserText(question.replace(/^["“]|["”]$/g, ''), 160))
+    .filter((question) => question.length > 0 && !asksAboutFuture(question))
+    .slice(0, 3)
+
+  return {
+    answer: sanitizeUserText(answer, 2400),
+    observations,
+    identifications,
+    basis,
+    spoilerRisk,
+    followUp,
     suggestedQuestions,
   }
 }

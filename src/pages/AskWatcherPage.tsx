@@ -576,7 +576,7 @@ export default function AskWatcherPage() {
           <div className="panel rounded-2xl p-4">
             <p className="eyebrow">{t('usage.title')}</p>
             <p className="mt-2 text-[11px] leading-relaxed text-mist/55">
-              {t('usage.askCost', { neurons: '12–30' })}
+              {t('usage.askCost', { neurons: '40–60' })}
             </p>
             <Link
               to="/usage"

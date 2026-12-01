@@ -6,6 +6,7 @@ import {
   mergeCharacters,
   mergeGlossary,
   parseWatcherAnswer,
+  parseWatcherAnswerText,
   sanitizeSession,
   sanitizeUserText,
 } from '../shared/policy'
@@ -55,6 +56,16 @@ describe('spoiler gate', () => {
   it('refuses Spanish future questions too', () => {
     const gate = evaluateAskGate({
       question: '¿Quién muere en el siguiente número?',
+      hasImage: true,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'extended' }),
+    })
+    expect(gate.decision).toBe('refuse')
+  })
+
+  it('refuses vague "what is about to happen" questions', () => {
+    const gate = evaluateAskGate({
+      question: 'What is about to happen?',
       hasImage: true,
       hasTranslation: false,
       session: confirmed({ revealLevel: 'extended' }),
@@ -149,6 +160,24 @@ describe('output guard', () => {
     expect(guarded.answer.basis).toBe('observed')
   })
 
+  it('redacts speculative future teasing while keeping observed details', () => {
+    const guarded = guardWatcherAnswer(
+      {
+        answer:
+          'The lettering conveys unease, suggesting that something ominous is about to unfold.',
+        observations: ['Bold capital lettering', 'A dark background behind the panel'],
+        identifications: [],
+        basis: 'observed',
+        spoilerRisk: 'none',
+      },
+      { session: session(), question: 'What do the lettering and expressions tell me?' },
+    )
+    expect(guarded.answer.answer.toLowerCase()).not.toContain('about to unfold')
+    expect(guarded.answer.answer).toContain('Bold capital lettering')
+    expect(guarded.gate.code).toBe('ask-guard-redacted')
+    expect(guarded.answer.spoilerRisk).toBe('high')
+  })
+
   it('parses malformed model output defensively', () => {
     expect(parseWatcherAnswer(null)).toBeNull()
     expect(parseWatcherAnswer({ answer: '' })).toBeNull()
@@ -163,6 +192,51 @@ describe('output guard', () => {
     expect(parsed?.identifications[0]?.confidence).toBe('low')
     expect(parsed?.basis).toBe('identified')
     expect(parsed?.spoilerRisk).toBe('possible')
+  })
+
+  it('parses the labelled prose Llama returns when it ignores JSON', () => {
+    const parsed = parseWatcherAnswerText(`OBSERVATIONS:
+- The text "WE ARE NOT ALONE." is written in a bold font.
+- The background of the page is dark.
+IDENTIFICATIONS:
+- This appears to be a science fiction scene | high
+- The characters may be explorers | medium
+BASIS: observed | identified | unconfirmed
+SPOILER_RISK: none | possible | high
+FOLLOW_UP: What is the source of the signal?
+SUGGESTED_QUESTIONS:
+- How do the expressions contribute to the mood?
+- What happens in the next issue?`)
+    expect(parsed).not.toBeNull()
+    expect(parsed?.answer).toContain('WE ARE NOT ALONE')
+    expect(parsed?.observations).toHaveLength(2)
+    expect(parsed?.identifications[0]).toEqual({
+      claim: 'This appears to be a science fiction scene',
+      confidence: 'high',
+    })
+    expect(parsed?.basis).toBe('observed')
+    expect(parsed?.spoilerRisk).toBe('none')
+    expect(parsed?.followUp).toContain('source of the signal')
+    expect(parsed?.suggestedQuestions).toHaveLength(1)
+    expect(parsed?.suggestedQuestions[0]).not.toMatch(/next issue/i)
+  })
+
+  it('drops future-facing follow-ups and suggestions', () => {
+    const parsed = parseWatcherAnswerText(`ANSWER: The page is tense.
+OBSERVATIONS:
+- Bold lettering
+FOLLOW_UP: What do you think the signal might be, and how will the characters respond to it?
+SUGGESTED_QUESTIONS:
+- How will the characters react to the signal?
+- What does the lettering look like?`)
+    expect(parsed?.followUp).toBeUndefined()
+    expect(parsed?.suggestedQuestions).toEqual(['What does the lettering look like?'])
+  })
+
+  it('falls back to plain prose when no labels are present', () => {
+    const parsed = parseWatcherAnswerText('A masked figure stands in the rain. No future events are shown.')
+    expect(parsed?.answer).toContain('masked figure')
+    expect(parsed?.basis).toBe('observed')
   })
 })
 

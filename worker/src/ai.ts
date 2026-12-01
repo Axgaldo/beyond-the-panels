@@ -7,7 +7,6 @@ export interface VisionRunInput {
   image?: string
   maxTokens: number
   temperature?: number
-  jsonSchema?: { name: string; schema: Record<string, unknown> }
 }
 
 export interface VisionRunResult {
@@ -37,42 +36,18 @@ export async function runVision(env: Env, input: VisionRunInput): Promise<Vision
   if (input.image) basePayload.image = input.image
 
   let response: unknown
-  let usedSchema = false
 
   try {
-    const payload = input.jsonSchema
-      ? {
-          ...basePayload,
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name: input.jsonSchema.name, strict: true, schema: input.jsonSchema.schema },
-          },
-        }
-      : basePayload
-    response = await env.AI.run(model as never, payload as never)
-    usedSchema = Boolean(input.jsonSchema)
+    // No response_format: Llama 3.2 Vision ignores JSON schemas for replies of
+    // this size and sometimes degrades into prose when they are sent. The
+    // prompts demand a compact JSON/labelled shape and callers validate it.
+    response = await env.AI.run(model as never, basePayload as never)
   } catch (error) {
-    // Some Workers AI model/plan combinations reject json_schema. Retry once
-    // without it and rely on the prompt + JSON extraction.
-    if (input.jsonSchema) {
-      try {
-        response = await env.AI.run(model as never, basePayload as never)
-        usedSchema = false
-      } catch (retryError) {
-        throw mapAiError(retryError)
-      }
-    } else {
-      throw mapAiError(error)
-    }
+    throw mapAiError(error)
   }
 
   const record = (response ?? {}) as Record<string, unknown>
-  const text =
-    typeof record.response === 'string'
-      ? record.response
-      : typeof record.result === 'string'
-        ? record.result
-        : ''
+  const text = responseToText(record.response ?? record.result)
 
   if (!text.trim()) {
     throw new HttpError(502, 'empty_ai_response', 'The Watcher received an empty response. Please retry.')
@@ -95,9 +70,6 @@ export async function runVision(env: Env, input: VisionRunInput): Promise<Vision
     neurons: estimateNeurons(promptTokens, completionTokens),
     estimated,
   }
-  // `usedSchema` is intentionally not returned: the fallback is transparent to
-  // callers and output is always validated afterwards.
-  void usedSchema
 }
 
 function mapAiError(error: unknown): HttpError {
@@ -143,4 +115,20 @@ function tryParse(value: string): unknown {
   } catch {
     return undefined
   }
+}
+
+/**
+ * Workers AI can return a plain string, a parsed object, or an array of
+ * content objects for the same model. Normalise all of them to text before
+ * extraction so a valid JSON payload is never discarded as "empty".
+ */
+function responseToText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) {
+    const strings = value.filter((item): item is string => typeof item === 'string')
+    if (strings.length === value.length && strings.length > 0) return strings.join('\n')
+    return JSON.stringify(value.length === 1 ? value[0] : value)
+  }
+  if (value && typeof value === 'object') return JSON.stringify(value)
+  return ''
 }

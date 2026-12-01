@@ -24,19 +24,30 @@ a generic chatbot. No Marvel artwork, logos or copyrighted UI assets are used.
 
 ## 2. Status at a glance
 
-- Version: `0.1.0` (not yet pushed).
-- Frontend: functional, responsive, PWA-ready, builds successfully.
-- Worker: functional, `wrangler deploy --dry-run` passes. **Not deployed yet** and
-  not yet exercised against a live Workers AI binding in this environment.
+- Version: `0.1.0`.
+- Frontend: functional, responsive, PWA-ready, builds successfully; live on
+  GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
+  GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
+  succeeded with the backend baked in).
+- Worker: **live** at
+  <https://beyond-the-panels-ai.axgaldo.workers.dev> with the Workers AI binding.
+  Meta Llama licence accepted for the account. CORS restricted to
+  `https://axgaldo.github.io` plus local dev (`ALLOW_GITHUB_PAGES=false`).
+  `wrangler deploy` and `/v1/health` verified; live translation and Ask requests
+  have been exercised against the real model.
+- Latest local Worker fixes (labelled Ask parser, guard patterns, usage estimates)
+  are **committed locally but not pushed**; the developer pushes with GitHub
+  Desktop. Pages currently serves the previous commit until that push.
 - Audio: complete engine/UI; **no bundled music or ambience files yet**. Local
   files can be assigned per slot and are stored in IndexedDB.
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
-  the client for immediate feedback; 26 unit tests pass.
+  the client for immediate feedback; 31 unit tests pass.
 - Documentation: this file + `README.md` + `public/audio/README.md`.
 - Visual reference: `docs/reference/space-reference.jfif` is a mood board only;
   it is not loaded by the app and no Marvel artwork is used.
-- Git: local commits only. **The developer will push with GitHub Desktop.**
+- Git: `origin` is configured to `Axgaldo/beyond-the-panels`. Only local commits
+  are created by the agent; **the developer performs pushes with GitHub Desktop**.
 
 ## 3. Non-negotiable constraints (from the brief)
 
@@ -161,10 +172,10 @@ UI → src/watcher/api.ts (typed fetch, 100s timeout)
       → CORS + method + body size + image validation + rate limits
       → shared/policy.evaluateAskGate (Ask only; may stop with zero tokens)
       → prompts.ts builds compact context (no previous images, bounded history)
-      → Workers AI env.AI.run(VISION_MODEL, {messages, image?, response_format})
-      → JSON extraction + normalisation
+      → Workers AI env.AI.run(VISION_MODEL, {messages, image?})
+      → structured extraction + normalisation (JSON or labelled blocks)
       → Ask only: shared/policy.guardWatcherAnswer (redaction/identification rules)
-      → response + usage estimate
+      → response + usage (reported if present, otherwise estimated)
 ```
 
 The client never calls Cloudflare directly. The Worker has **no secret**; it
@@ -179,6 +190,12 @@ uses the `AI` binding. CORS is an origin allowlist (localhost + optionally any
   and character names grow page by page. The server merges/uses the glossary in
   the prompt.
 - Translation prompt is **translation-only**: no narrative analysis, no lore.
+- Live measurements: the vision model reports usage itself; a 900×1300 test page
+  consumed ~6,900 prompt tokens and ~40 neurons. `IMAGE_TOKEN_ESTIMATE` is 6,000
+  only as a fallback when usage is absent.
+- If the model ignores the JSON instruction and replies in prose, the Worker makes
+  a **text-only repair call** to convert that transcription to the required JSON.
+  This costs far less than re-sending the image and avoids a failed page.
 - Cache key: image hash + target language. A cached page spends no tokens. The
   glossary is stored on the record for reference but is not part of the key, so a
   page can still be reused after its own terms were merged into the session.
@@ -209,6 +226,12 @@ uses the `AI` binding. CORS is an origin allowlist (localhost + optionally any
   - spoiler-risk warning;
   - follow-up/suggested questions;
   - per-answer estimated neurons.
+- **Ask output format:** this model ignores JSON schemas for longer answers, so the
+  prompt requests labelled blocks (`ANSWER:`, `OBSERVATIONS:`, `IDENTIFICATIONS:`,
+  `BASIS:`, `SPOILER_RISK:`, `FOLLOW_UP:`, `SUGGESTED_QUESTIONS:`). The parser
+  accepts markdown and underscore variants and synthesises an answer from
+  observations when the model omits `ANSWER`. Do not reintroduce
+  `response_format` for this model; it degraded output during live testing.
 - Chat history is persisted per session in IndexedDB (`chats`). “New
   conversation” clears the chat but not the reading session.
 
@@ -271,11 +294,13 @@ tests over weakening the gate. Do not add a “disable spoiler protection” swi
 
 `shared/pricing.ts` contains a snapshot of the Workers AI vision pricing:
 4,410 neurons / M input tokens and 61,493 / M output tokens; 10,000 free
-neurons/day. The Worker estimates prompt tokens from text + a 1,400-token image
-allowance, and completion tokens from output text, or uses reported `usage` if
-present. The client stores daily totals in `btp.usage` and shows a budget ring
-and 7-day chart. These are **estimates**; the Cloudflare dashboard is the source
-of truth. Quick Translate cache hits spend nothing and are not recorded.
+neurons/day. The live model reports its own usage; a typical 900×1300 test page
+consumed ~6,900 prompt tokens and ~40 neurons for translation, ~50 neurons for an
+Ask answer. The Worker falls back to text + a 6,000-token image allowance only
+when reported usage is absent. The client stores daily totals in `btp.usage` and
+shows a budget ring and 7-day chart. These are **estimates**; the Cloudflare
+dashboard is the source of truth. Quick Translate cache hits spend nothing and
+are not recorded.
 
 ## 9. Development
 
@@ -357,10 +382,12 @@ Do not generate music with AI. Do not remove the licensing requirement.
 
 ## 12. Tests & manual verification done
 
-Automated (`npm test`): future-spoiler gates (EN/ES), context/progress gate,
-page-only gate, digest acceptance, output redaction, identification removal,
-malformed model output, glossary consistency, session sanitisation, translation
-normalisation, catalogue integrity, EN/ES key parity, pricing math.
+Automated (`npm test`, 31 tests): future-spoiler gates (EN/ES), vague
+“about to happen” gate, context/progress gate, page-only gate, digest acceptance,
+output redaction, future-tease redaction with observation fallback, identification
+removal, malformed model output, labelled-prose parsing, future follow-up
+filtering, glossary consistency, session sanitisation, translation normalisation,
+image signature validation, catalogue integrity, EN/ES key parity, pricing math.
 
 Manual runtime checks (local browser):
 - App shell/route rendering, no console errors.
@@ -378,41 +405,59 @@ Manual runtime checks (local browser):
   rendering with observations/identifications/basis.
 - Reading: create/edit session, explicit position confirmation, reveal level
   change, fact confirmation, persistence in localStorage.
-- Settings: backend URL save, failed health check, storage stats, audio library.
+- Settings: backend URL save, connection success/failure, storage stats, audio
+  library.
 - Usage page rendering/estimate copy.
-- `wrangler deploy --dry-run` succeeds.
-- Worker local dev: health, CORS allowlist (allowed GitHub Pages origin + local,
-  disallowed 403), and the future/context gates return without inference.
+- `wrangler deploy` and `/v1/health` succeed on the live Worker.
 
-Not verified here: live Workers AI inference (needs the account + licence), live
-Cloudflare CORS/rate limits, real audio crossfade between two full-length tracks,
-iOS/Safari PWA installation, screen-reader pass, visual regression screenshots.
+Live end-to-end verification (2026-12-01):
+- Meta licence accepted; model `@cf/meta/llama-3.2-11b-vision-instruct` responds.
+- Real translation of a generated 900×1300 comic page returned two ordered
+  bubbles, ~40 neurons, reported usage; no bad speaker/character entries after
+  normalisation.
+- Real Ask returned structured observations and a basis; a text-only follow-up
+  with a page digest returned no image and ~17 neurons.
+- Future-facing questions and answers are gated/redacted; a speculative
+  “about to unfold” answer was removed and replaced with observed details.
+- GitHub Pages deployment #2 succeeded with `VITE_WATCHER_API_URL` baked in;
+  Settings shows “Connected”; a two-page Quick Translate run completed on the
+  published site (76 neurons) and the Quick → Ask handoff answered in production.
+
+Not verified: real audio crossfade between two full-length licensed tracks,
+iOS/Safari PWA installation, screen-reader pass, visual regression screenshots,
+live Cloudflare global rate-limit behaviour.
 
 ## 13. Outstanding / next steps
 
 Priority order:
 
-1. Deploy the Worker, accept the model licence, set the Pages
-   `VITE_WATCHER_API_URL` variable, and run a real page through Quick Translate;
-   tune translation prompt/schema if Llama’s JSON output needs it.
-2. Add the licensed audio library and credits; audit loops/gain consistency and
+1. Push the pending local commit (Worker parser/guard/usage fixes) with GitHub
+   Desktop so Pages serves the latest frontend; the Worker is already live.
+2. Evaluate model quality. Llama 3.2 11B is economical but occasionally
+   hallucinates expressions/characters and makes grammar errors. If quality is
+   insufficient, A/B test `@cf/meta/llama-4-scout-17b-16e-instruct` or
+   `@cf/mistralai/mistral-small-3.1-24b-instruct` by changing `VISION_MODEL` and
+   redeploying; re-check JSON behaviour and neuron cost. Keep the spoiler gates.
+3. Add the licensed audio library and credits; audit loops/gain consistency and
    verify a real music crossfade with two full-length tracks. Listen on headphones
    and phone speakers, then tune preset gains.
-3. Add explicit copyright/licence metadata for audio and a simple in-app credits
+4. Add explicit copyright/licence metadata for audio and a simple in-app credits
    section (optional).
-4. Consider `README` screenshots once the final visual pass is done.
-5. Consider an export/import for reading sessions (JSON) — not requested yet.
-6. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
+5. Consider `README` screenshots once the final visual pass is done.
+6. Consider an export/import for reading sessions (JSON) — not requested yet.
+7. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
    globally accurate limits if usage grows; current limiter is per isolate.
-7. Consider using reported token usage from Workers AI when available; estimates
-   are already labelled.
 
 ## 14. Known limitations (honest list)
 
-- Llama 3.2 11B JSON reliability: schema-first with a no-schema retry and strict
-  post-validation. Failures surface as a friendly error; no partial result.
-- Vision cost estimate uses a fixed image-token allowance; actual tokenisation
-  varies. Usage is local and estimated.
+- **Model quality:** Llama 3.2 11B is cheap and fast enough, but it ignores JSON
+  schemas, sometimes invents expressions not visible in the page, merges bubbles
+  and produces occasional grammar errors. Ask therefore uses labelled blocks, and
+  translation has a text-only JSON repair pass. The UI labels uncertain
+  identifications, but human-quality OCR is not guaranteed.
+- Vision cost estimate uses a fixed image-token fallback; the live model reports
+  actual usage, which the Worker prefers. Usage remains a local estimate in the
+  dashboard.
 - Worker rate limits are in-memory per isolate; not a global quota.
 - The Worker has no database by design, so it cannot deduplicate images or store
   server-side translations. Reuse is client-side (IndexedDB).
@@ -421,7 +466,8 @@ Priority order:
   re-translated. Follow-ups send no image.
 - Only one image per Ask turn (Quick Translate supports queues).
 - Spoiler leak detection is regex-based and deliberately conservative; it may
-  occasionally redact a benign sentence.
+  occasionally redact a benign sentence. A redacted answer falls back to visible
+  observations when possible.
 - No audio bundled; 18 “missing” slots until files are assigned/added.
 - PWA offline covers the shell, not AI requests or uncached audio.
 - Some copy pluralisation is literal (“1 pages observed”) — cosmetic.

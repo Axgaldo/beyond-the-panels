@@ -11,8 +11,8 @@
   },
   "vars": {
     "VISION_MODEL": "@cf/meta/llama-3.2-11b-vision-instruct",
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173",
-    "ALLOW_GITHUB_PAGES": "true",
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://axgaldo.github.io",
+    "ALLOW_GITHUB_PAGES": "false",
     "MAX_REQUESTS_PER_DAY_PER_IP": "120"
   }
 }

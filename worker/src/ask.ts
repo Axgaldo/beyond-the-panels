@@ -3,6 +3,7 @@ import {
   evaluateAskGate,
   guardWatcherAnswer,
   parseWatcherAnswer,
+  parseWatcherAnswerText,
   sanitizeSession,
   sanitizeUserText,
 } from '../../shared/policy'
@@ -10,7 +11,7 @@ import { APP_LIMITS, type WatcherAnswer } from '../../shared/types'
 import { extractJson, runVision } from './ai'
 import { HttpError, type Env } from './http'
 import { validateImage } from './images'
-import { WATCHER_JSON_SCHEMA, buildWatcherSystem, buildWatcherUserPrompt } from './prompts'
+import { buildWatcherSystem, buildWatcherUserPrompt } from './prompts'
 
 export async function handleAsk(
   env: Env,
@@ -82,12 +83,12 @@ export async function handleAsk(
       hasImage: Boolean(image),
     }),
     image: image?.dataUrl,
-    maxTokens: 800,
-    temperature: 0.35,
-    jsonSchema: WATCHER_JSON_SCHEMA,
+    maxTokens: 750,
+    temperature: 0.25,
   })
 
-  const parsed = parseWatcherAnswer(extractJson(run.text))
+  const parsed =
+    parseWatcherAnswer(extractJson(run.text)) ?? parseWatcherAnswerText(run.text)
   if (!parsed) {
     throw new HttpError(502, 'invalid_ai_output', 'The Watcher could not compose a reliable answer. Please retry.')
   }

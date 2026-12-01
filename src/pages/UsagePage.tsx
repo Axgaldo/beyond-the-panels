@@ -61,8 +61,8 @@ export default function UsagePage() {
           ? t('usage.high')
           : t('usage.exhausted')
 
-  const translationEstimate = estimateNeurons(2000, 450)
-  const askEstimate = estimateNeurons(2300, 350)
+  const translationEstimate = estimateNeurons(6900, 220)
+  const askEstimate = estimateNeurons(7200, 350)
 
   return (
     <div>
