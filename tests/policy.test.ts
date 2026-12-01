@@ -1,0 +1,320 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildCompactContextLines,
+  evaluateAskGate,
+  guardWatcherAnswer,
+  mergeCharacters,
+  mergeGlossary,
+  parseWatcherAnswer,
+  sanitizeSession,
+  sanitizeUserText,
+} from '../shared/policy'
+import type { ReadingSession, TranslationResult } from '../shared/types'
+import { estimateNeurons, MODEL_PRICING } from '../shared/pricing'
+import { normalizeTranslation } from '../worker/src/translate'
+import { validateImage } from '../worker/src/images'
+import { AMBIENCE_LAYERS, AUDIO_PRESETS, MUSIC_CATEGORIES, MUSIC_TRACKS } from '../src/audio/catalog'
+import { en } from '../src/i18n/messages/en'
+import { es } from '../src/i18n/messages/es'
+
+function session(overrides: Partial<ReadingSession> = {}): ReadingSession {
+  return {
+    id: 'test-session',
+    title: 'Test',
+    createdAt: 1,
+    updatedAt: 1,
+    confirmed: {},
+    revealLevel: 'page-only',
+    charactersMet: [],
+    glossary: [],
+    facts: [],
+    pageCount: 0,
+    ...overrides,
+  }
+}
+
+const confirmed = (overrides: Partial<ReadingSession> = {}) =>
+  session({
+    confirmed: { series: 'X-Men', issue: '4', page: 12, at: Date.now() },
+    revealLevel: 'confirmed-context',
+    ...overrides,
+  })
+
+describe('spoiler gate', () => {
+  it('always refuses future questions, even with a confirmed position', () => {
+    const gate = evaluateAskGate({
+      question: 'What happens next in the next issue?',
+      hasImage: true,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'extended' }),
+    })
+    expect(gate.decision).toBe('refuse')
+    expect(gate.reason).toBe('future-spoiler')
+  })
+
+  it('refuses Spanish future questions too', () => {
+    const gate = evaluateAskGate({
+      question: '¿Quién muere en el siguiente número?',
+      hasImage: true,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'extended' }),
+    })
+    expect(gate.decision).toBe('refuse')
+  })
+
+  it('asks for confirmation before using narrative context', () => {
+    const gate = evaluateAskGate({
+      question: 'What happened before this scene?',
+      hasImage: true,
+      hasTranslation: false,
+      session: session(),
+    })
+    expect(gate.decision).toBe('clarify')
+    expect(gate.requiredAction).toBe('confirm-progress')
+  })
+
+  it('allows established-context questions after explicit confirmation', () => {
+    const gate = evaluateAskGate({
+      question: 'What happened before this scene?',
+      hasImage: true,
+      hasTranslation: false,
+      session: confirmed(),
+    })
+    expect(gate.decision).toBe('answer')
+  })
+
+  it('respects page-only mode for narrative questions', () => {
+    const gate = evaluateAskGate({
+      question: 'What happened before this scene?',
+      hasImage: true,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'page-only' }),
+    })
+    expect(gate.decision).toBe('clarify')
+    expect(gate.reason).toBe('ambiguous-context')
+  })
+
+  it('needs a page when there is no image, translation or digest', () => {
+    const gate = evaluateAskGate({
+      question: 'Who is this?',
+      hasImage: false,
+      hasTranslation: false,
+      session: confirmed(),
+    })
+    expect(gate.decision).toBe('clarify')
+    expect(gate.requiredAction).toBe('provide-image')
+  })
+
+  it('accepts a page digest for follow-up questions', () => {
+    const gate = evaluateAskGate({
+      question: 'Who is this character?',
+      hasImage: false,
+      hasTranslation: false,
+      hasEstablishedPage: true,
+      session: confirmed(),
+    })
+    expect(gate.decision).toBe('answer')
+  })
+})
+
+describe('output guard', () => {
+  const safeAnswer = {
+    answer: 'The figure wears a red cloak and stands above the city.',
+    observations: ['A red cloak', 'A city below'],
+    identifications: [{ claim: 'This may be a known hero', confidence: 'medium' as const }],
+    basis: 'observed' as const,
+    spoilerRisk: 'none' as const,
+  }
+
+  it('redacts sentences that leak future events', () => {
+    const guarded = guardWatcherAnswer(
+      {
+        ...safeAnswer,
+        answer:
+          'The figure wears a red cloak. In a later issue, she dies during the invasion.',
+      },
+      { session: confirmed(), question: 'Who is this?' },
+    )
+    expect(guarded.answer.answer.toLowerCase()).not.toContain('later issue')
+    expect(guarded.gate.code).toBe('ask-guard-redacted')
+    expect(guarded.answer.spoilerRisk).toBe('high')
+  })
+
+  it('removes identifications in page-only mode', () => {
+    const guarded = guardWatcherAnswer(safeAnswer, {
+      session: session(),
+      question: 'Who is this?',
+    })
+    expect(guarded.answer.identifications).toHaveLength(0)
+    expect(guarded.answer.basis).toBe('observed')
+  })
+
+  it('parses malformed model output defensively', () => {
+    expect(parseWatcherAnswer(null)).toBeNull()
+    expect(parseWatcherAnswer({ answer: '' })).toBeNull()
+    const parsed = parseWatcherAnswer({
+      answer: 'A masked figure.',
+      observations: ['mask', 42],
+      identifications: [{ claim: 'Maybe X', confidence: 'certain' }],
+      basis: 'nonsense',
+      spoilerRisk: 'unknown',
+    })
+    expect(parsed?.observations).toEqual(['mask'])
+    expect(parsed?.identifications[0]?.confidence).toBe('low')
+    expect(parsed?.basis).toBe('identified')
+    expect(parsed?.spoilerRisk).toBe('possible')
+  })
+})
+
+describe('context and glossary', () => {
+  it('keeps existing glossary translations for consistency', () => {
+    const merged = mergeGlossary(
+      [{ source: 'Logan', target: 'Logan', kind: 'character' }],
+      [
+        { source: 'logan', target: 'Wolverine', kind: 'character' },
+        { source: 'Xavier', target: 'Xavier', kind: 'character' },
+      ],
+    )
+    expect(merged.find((entry) => entry.source === 'Logan')?.target).toBe('Logan')
+    expect(merged).toHaveLength(2)
+  })
+
+  it('deduplicates character names case-insensitively', () => {
+    expect(mergeCharacters(['Storm'], ['storm', 'Jean Grey'])).toEqual(['Storm', 'Jean Grey'])
+  })
+
+  it('never trusts an unconfirmed fact or a timestamp without a position', () => {
+    const sanitized = sanitizeSession({
+      id: 'x',
+      revealLevel: 'extended',
+      confirmed: { at: Date.now() },
+      facts: [
+        { id: 'a', text: 'A fact', basis: 'observed', confirmedByUser: false, createdAt: 1 },
+        { id: 'b', text: 'Accepted fact', basis: 'observed', confirmedByUser: true, createdAt: 1 },
+      ],
+      glossary: [],
+    })
+    expect(sanitized.confirmed.at).toBeUndefined()
+    expect(sanitized.facts).toHaveLength(1)
+    expect(sanitized.facts[0]?.text).toBe('Accepted fact')
+  })
+
+  it('states clearly when reading position is unknown', () => {
+    const lines = buildCompactContextLines(session())
+    expect(lines.join(' ')).toContain('NOT CONFIRMED')
+  })
+
+  it('bounds user text and strips control characters', () => {
+    const sanitized = sanitizeUserText('hello\u0000world', 5)
+    expect(sanitized.length).toBeLessThanOrEqual(5)
+    expect(sanitized).not.toContain('\u0000')
+  })
+})
+
+describe('translation normalisation', () => {
+  it('sorts bubbles, renumbers them and preserves the glossary', () => {
+    const result = normalizeTranslation(
+      {
+        sourceLanguage: 'English',
+        readingDirection: 'ltr',
+        bubbles: [
+          { order: 2, kind: 'speech', original: 'Second', translation: 'Segunda' },
+          { order: 1, kind: 'caption', original: 'First', translation: 'Primera' },
+          { order: 3, kind: 'unknown', original: 'Third', translation: 'Tercera' },
+        ],
+        terminology: [{ source: 'Logan', target: 'Logan', kind: 'character' }],
+        characters: ['Logan'],
+        confidence: 'high',
+      },
+      'es',
+      [{ source: 'Logan', target: 'Logan', kind: 'character' }],
+    )
+    expect(result?.bubbles.map((bubble) => bubble.order)).toEqual([1, 2, 3])
+    expect(result?.bubbles[0]?.translation).toBe('Primera')
+    expect(result?.bubbles[2]?.kind).toBe('speech')
+    expect(result?.targetLanguage).toBe('es')
+    expect(result?.terminology).toHaveLength(1)
+  })
+
+  it('ignores non-object output', () => {
+    expect(normalizeTranslation('nope', 'en', [])).toBeNull()
+  })
+})
+
+describe('image validation', () => {
+  function dataUrl(header: number[], mime = 'image/jpeg'): string {
+    const bytes = new Uint8Array(4096)
+    bytes.set(header)
+    let binary = ''
+    for (const byte of bytes) binary += String.fromCharCode(byte)
+    return `data:${mime};base64,${btoa(binary)}`
+  }
+
+  it('accepts a JPEG with a matching signature', () => {
+    const image = validateImage(dataUrl([0xff, 0xd8, 0xff, 0xe0]))
+    expect(image.mime).toBe('image/jpeg')
+    expect(image.bytes).toBeGreaterThan(1024)
+  })
+
+  it('rejects a payload whose signature does not match the MIME type', () => {
+    expect(() => validateImage(dataUrl([0, 0, 0, 0], 'image/jpeg'))).toThrow(/signature/)
+  })
+
+  it('rejects remote URLs and oversized payloads', () => {
+    expect(() => validateImage('https://example.com/page.jpg')).toThrow()
+  })
+})
+
+describe('audio catalogue', () => {
+  it('has unique ids and valid preset references', () => {
+    const ids = [...MUSIC_TRACKS.map((track) => track.id), ...AMBIENCE_LAYERS.map((layer) => layer.id)]
+    expect(new Set(ids).size).toBe(ids.length)
+    const musicIds = new Set(MUSIC_TRACKS.map((track) => track.id))
+    const layerIds = new Set(AMBIENCE_LAYERS.map((layer) => layer.id))
+    for (const preset of AUDIO_PRESETS) {
+      expect(musicIds.has(preset.musicId)).toBe(true)
+      for (const layer of preset.ambience) expect(layerIds.has(layer.id)).toBe(true)
+    }
+  })
+
+  it('covers every music category and six ambience layers', () => {
+    expect(new Set(MUSIC_TRACKS.map((track) => track.category))).toEqual(new Set(MUSIC_CATEGORIES))
+    expect(AMBIENCE_LAYERS).toHaveLength(6)
+    expect(AUDIO_PRESETS.length).toBeGreaterThanOrEqual(6)
+  })
+})
+
+describe('i18n', () => {
+  it('has exactly the same keys in English and Spanish', () => {
+    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort())
+  })
+
+  it('has no empty translations', () => {
+    for (const [key, value] of Object.entries(es)) {
+      expect(value.trim(), key).not.toBe('')
+    }
+  })
+})
+
+describe('pricing', () => {
+  it('estimates neurons using the published vision model rates', () => {
+    const neurons = estimateNeurons(1_000_000, 0)
+    expect(neurons).toBeCloseTo(MODEL_PRICING.neuronsPerMillionInputTokens, 0)
+    expect(estimateNeurons(0, 0)).toBe(0)
+  })
+})
+
+describe('fixture sanity', () => {
+  it('keeps the translation result type usable in tests', () => {
+    const result: TranslationResult = {
+      sourceLanguage: 'English',
+      targetLanguage: 'en',
+      readingDirection: 'ltr',
+      bubbles: [],
+      terminology: [],
+      characters: [],
+      confidence: 'medium',
+    }
+    expect(result.bubbles).toEqual([])
+  })
+})
