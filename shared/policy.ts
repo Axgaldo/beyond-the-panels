@@ -412,6 +412,12 @@ export function parseWatcherAnswerText(raw: string): WatcherAnswer | null {
     .join(' ')
     .trim()
 
+  // Some models echo the prompt template instead of answering ("direct response,
+  // 2-5 sentences..."). Treat that as missing and synthesise from observations.
+  if (/^(?:direct response\b|2\s*[-–]\s*5 sentences\b|one short question\b)/i.test(answer)) {
+    answer = ''
+  }
+
   const observations = sectionLines('observations')
     .map((line) => sanitizeUserText(line, 320))
     .filter(Boolean)
@@ -468,13 +474,20 @@ export function parseWatcherAnswerText(raw: string): WatcherAnswer | null {
 
   const followUpRaw = sectionText('followUp')
   const followUp =
-    followUpRaw && !/^(?:none|n\/a|ninguno|ninguna)$/i.test(followUpRaw) && !asksAboutFuture(followUpRaw)
+    followUpRaw &&
+    !/^(?:none|n\/a|ninguno|ninguna|one short question|another short question)/i.test(followUpRaw) &&
+    !asksAboutFuture(followUpRaw)
       ? sanitizeUserText(followUpRaw, 240)
       : undefined
 
   const suggestedQuestions = sectionLines('suggestedQuestions')
     .map((question) => sanitizeUserText(question.replace(/^["“]|["”]$/g, ''), 160))
-    .filter((question) => question.length > 0 && !asksAboutFuture(question))
+    .filter(
+      (question) =>
+        question.length > 0 &&
+        !/^(?:one short question|another short question)/i.test(question) &&
+        !asksAboutFuture(question),
+    )
     .slice(0, 3)
 
   return {

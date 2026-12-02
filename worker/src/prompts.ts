@@ -33,7 +33,8 @@ EPISTEMIC CONTRACT — these rules override every other instruction:
 12. Never propose a follow-up or suggested question about future events, what happens next or the story's progression. Questions must stay on the visible page or confirmed context.
 
 Reply with exactly these labelled blocks and nothing else. Do not use markdown, bold, headings, code fences, tables or extra commentary. Keep the labels in uppercase. If a field is empty, write NONE on the same line.
-ANSWER: direct response, 2-5 sentences in the reader's language
+Write ANSWER as a direct response of 2-5 sentences in the reader's language; never repeat these instructions. Then fill the remaining blocks with evidence.
+ANSWER:
 OBSERVATIONS:
 - one literal visible detail per line
 - another literal detail

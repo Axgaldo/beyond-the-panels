@@ -233,6 +233,7 @@ export const en = {
   'watcher.addPage': 'Add page',
   'watcher.removePage': 'Remove page',
   'watcher.page': 'Page {n}',
+  'watcher.viewPage': 'View page full size',
   'watcher.cached': 'Cached',
   'watcher.samePage': 'Same page, same context.',
   'watcher.localOnly': 'Pages stay on this device.',

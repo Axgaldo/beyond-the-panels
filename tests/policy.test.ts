@@ -221,6 +221,21 @@ SUGGESTED_QUESTIONS:
     expect(parsed?.suggestedQuestions[0]).not.toMatch(/next issue/i)
   })
 
+  it('ignores the prompt template when the model echoes it as the answer', () => {
+    const parsed = parseWatcherAnswerText(`ANSWER: direct response, 2-5 sentences in the reader's language
+OBSERVATIONS:
+- A red figure stands on a rooftop.
+- Rain streaks across the panel.
+FOLLOW_UP: one short question about the visible page
+SUGGESTED_QUESTIONS:
+- one short question about the visible page
+- another short question`)
+    expect(parsed?.answer).toContain('red figure')
+    expect(parsed?.answer).not.toMatch(/direct response/i)
+    expect(parsed?.followUp).toBeUndefined()
+    expect(parsed?.suggestedQuestions).toEqual([])
+  })
+
   it('drops future-facing follow-ups and suggestions', () => {
     const parsed = parseWatcherAnswerText(`ANSWER: The page is tense.
 OBSERVATIONS:

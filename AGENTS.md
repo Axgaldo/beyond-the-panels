@@ -73,6 +73,11 @@ UI assets are used.
   generated. OpenCode Go exposes chat/image models only; audio requires a
   specialised service, a composer or a licensed library. Personal Marvel tracks
   remain local-only.
+- **Pending Watcher v2 (2026-12-02):** `docs/WATCHER_V2.md` diagnoses the model,
+  prompt and session problems reported by the owner (label echo, no general
+  knowledge, photo-mandatory flow, chat tied to a page, slow first answer). The
+  label-echo bug and the image lightbox are fixed; the model switch, conversations
+  and knowledge scope need the owner's decisions.
 - Visual reference: `docs/reference/space-reference.jfif` is a mood board only;
   it is not loaded by the app and no Marvel artwork is used.
 - Git: `origin` is configured to `Axgaldo/beyond-the-panels`. Only local commits
@@ -172,6 +177,7 @@ scripts/generate-icons.mjs     Rebuilds PNG icons from the SVG sigil
 scripts/generate-ambience-art.mjs  Rebuilds the original ambience WebP backgrounds
 docs/MUSIC_PIPELINE.md         Music creation, licensing, variants and scaling plan
 docs/MUSIC_PROMPTS.md          Copy-paste Suno/Udio prompts for moods and ambience
+docs/WATCHER_V2.md             Chat-first redesign plan: model, memory, knowledge scope
 ```
 
 ## 6. Architecture notes
@@ -489,26 +495,28 @@ global rate-limit behaviour.
 
 Priority order:
 
-1. Audit the audio library: loops, gain consistency and a real crossfade between
-   two full-length tracks on headphones and phone speakers; swap any track that
-   does not sit under dialogue.
-2. Push the pending local commits (unified Watcher, UI simplification, README/app
+1. Decide the three Watcher questions in `docs/WATCHER_V2.md` (model A/B, Contexto
+   mode, future of the Reading page), then run P1–P4.
+2. Sound page: the mechanics are accepted but the layout must become more direct
+   and player-first, with the music controls not buried at the bottom. Deferred by
+   the owner to the next iteration (2026-12-02).
+3. Push the pending local commits (unified Watcher, UI simplification, README/app
    links, bundled audio) with GitHub Desktop so Pages serves the latest frontend;
    the Worker is already live with the compact translation prompt and reuse logic.
-3. Evaluate model quality. Llama 3.2 11B is economical but occasionally
+4. Evaluate model quality. Llama 3.2 11B is economical but occasionally
    hallucinates expressions/characters and makes grammar errors. If quality is
    insufficient, A/B test `@cf/meta/llama-4-scout-17b-16e-instruct` or
    `@cf/mistralai/mistral-small-3.1-24b-instruct` by changing `VISION_MODEL` and
    redeploying; re-check JSON behaviour and neuron cost. Keep the spoiler gates.
-4. Tune preset gains now that real tracks exist, and check the mix under dialogue
+5. Tune preset gains now that real tracks exist, and check the mix under dialogue
    (a voice-over page) before calling the soundscape done.
-5. If perceived speed is still a problem, prototype streaming with a tolerant
+6. If perceived speed is still a problem, prototype streaming with a tolerant
    incremental JSON parser behind a flag; do not replace the reliable structured
    path without measuring completion quality.
-6. Consider `README` screenshots once the final visual pass is done.
-7. Consider persisting the current Watcher page across reloads (image id) and an
+7. Consider `README` screenshots once the final visual pass is done.
+8. Consider persisting the current Watcher page across reloads (image id) and an
    export/import for reading sessions (JSON) — not requested yet.
-8. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
+9. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
    globally accurate limits if usage grows; current limiter is per isolate.
 
 ## 14. Known limitations (honest list)

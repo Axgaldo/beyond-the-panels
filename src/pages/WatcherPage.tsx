@@ -25,6 +25,7 @@ import {
 } from '@shared/types'
 import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from '@/components/Sigil'
+import { Modal } from '@/components/Modal'
 import { ReadingContextBar, SpoilerShieldChip } from '@/watcher/components/ReadingContextBar'
 import { TranslationView } from '@/watcher/components/TranslationView'
 import { AskMessageView } from '@/watcher/components/AskMessage'
@@ -128,6 +129,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   const [thinking, setThinking] = useState(false)
   const [processingAll, setProcessingAll] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [viewerOpen, setViewerOpen] = useState(false)
 
   pagesRef.current = pages
 
@@ -520,11 +522,18 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
         <div className="mt-3 grid gap-3 lg:grid-cols-[360px_minmax(0,1fr)]">
           <aside className="panel self-start p-2.5">
             <div className="flex max-h-[160px] items-center justify-center overflow-hidden rounded-xl bg-black/30 sm:max-h-[320px] lg:max-h-[520px]">
-              <img
-                src={activePage.previewUrl}
-                alt={t('watcher.page', { n: pages.indexOf(activePage) + 1 })}
-                className="h-auto max-h-[160px] w-auto max-w-full object-contain sm:max-h-[320px] lg:max-h-[520px]"
-              />
+              <button
+                type="button"
+                className="group h-full w-full cursor-zoom-in"
+                onClick={() => setViewerOpen(true)}
+                aria-label={t('watcher.viewPage')}
+              >
+                <img
+                  src={activePage.previewUrl}
+                  alt={t('watcher.page', { n: pages.indexOf(activePage) + 1 })}
+                  className="h-auto max-h-[160px] w-auto max-w-full object-contain transition-opacity group-hover:opacity-90 sm:max-h-[320px] lg:max-h-[520px]"
+                />
+              </button>
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -822,6 +831,21 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           </section>
         </div>
       )}
+
+      <Modal
+        open={viewerOpen && Boolean(activePage)}
+        onClose={() => setViewerOpen(false)}
+        title={t('watcher.page', { n: activePage ? pages.indexOf(activePage) + 1 : 1 })}
+        size="lg"
+      >
+        {activePage && (
+          <img
+            src={activePage.previewUrl}
+            alt={t('watcher.page', { n: pages.indexOf(activePage) + 1 })}
+            className="mx-auto h-auto max-h-[78vh] w-auto max-w-full rounded-lg object-contain"
+          />
+        )}
+      </Modal>
     </div>
   )
 }

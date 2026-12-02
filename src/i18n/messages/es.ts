@@ -235,6 +235,7 @@ export const es: Messages = {
   'watcher.addPage': 'Añadir página',
   'watcher.removePage': 'Quitar página',
   'watcher.page': 'Página {n}',
+  'watcher.viewPage': 'Ver página a tamaño completo',
   'watcher.cached': 'En caché',
   'watcher.samePage': 'La misma página, el mismo contexto.',
   'watcher.localOnly': 'Las páginas se quedan en este dispositivo.',
