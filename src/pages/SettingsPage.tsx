@@ -55,7 +55,7 @@ const EMPTY_STATS: StorageStats = {
 }
 
 export default function SettingsPage() {
-  const { t, language, setLanguage, formatNumber } = useI18n()
+  const { t, language, formatNumber } = useI18n()
   const reduceMotion = usePrefsStore((state) => state.reduceMotion)
   const setReduceMotion = usePrefsStore((state) => state.setReduceMotion)
   const defaultRevealLevel = usePrefsStore((state) => state.defaultRevealLevel)
@@ -186,34 +186,6 @@ export default function SettingsPage() {
           <div className="flex items-center gap-2">
             <Languages size={15} className="text-cyan-200" />
             <p className="eyebrow eyebrow-cyan">{t('settings.interface')}</p>
-          </div>
-
-          <div className="mt-4">
-            <p className="text-[12px] font-medium text-star">{t('settings.language')}</p>
-            <p className="mt-0.5 text-[10.5px] text-mist/50">{t('settings.languageHint')}</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {(['en', 'es'] as const).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLanguage(code)}
-                  className={`rounded-xl border px-3 py-2 text-left transition-colors ${
-                    language === code
-                      ? 'border-cyan-200/35 bg-cyan-200/[0.06]'
-                      : 'border-line/70 bg-white/[0.018] hover:border-line'
-                  }`}
-                  aria-pressed={language === code}
-                >
-                  <span className="flex items-center justify-between text-[12px] text-star">
-                    {code === 'en' ? 'English' : 'Español'}
-                    {language === code && <Check size={12} className="text-cyan-200" />}
-                  </span>
-                  <span className="mt-0.5 block text-[9px] uppercase tracking-[0.16em] text-dim">
-                    {code.toUpperCase()}
-                  </span>
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="mt-5 flex items-center justify-between gap-4 border-t border-line/60 pt-4">

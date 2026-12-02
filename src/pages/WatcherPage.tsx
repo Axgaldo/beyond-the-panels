@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
   Camera,
@@ -30,6 +30,7 @@ import { SpoilerShieldChip } from '@/watcher/components/ReadingContextBar'
 import { TranslationView } from '@/watcher/components/TranslationView'
 import { AskMessageView } from '@/watcher/components/AskMessage'
 import type { ChatMessage } from '@/watcher/chatTypes'
+import { questionNeedsVision } from '@/watcher/vision'
 import {
   createConversationId,
   deleteConversation,
@@ -91,17 +92,6 @@ function summarizeTranslation(result: TranslationResult): string {
     )
   }
   return lines.join('\n').slice(0, 3500)
-}
-
-/**
- * Text questions can be answered from an existing translation without sending
- * the image again. Only questions about faces, costumes, objects, symbols or
- * composition need a fresh visual analysis.
- */
-function questionNeedsVision(question: string): boolean {
-  return /\b(?:who|character|face|expression|costume|wear|wearing|look|looks|object|symbol|colour|color|panel|art|draw|background|pose|action|image|picture|scene|show|shows|visible|what\s+is\s+this|what'?s\s+this)\b|qui[eÃ©]n|personaje|cara|expresi[oÃ³]n|lleva|traje|aspecto|objeto|s[iÃ­]mbolo|color|vi[nÃ±]eta|dibujo|fondo|pose|acci[oÃ³]n|imagen|escena|muestra|visible|qu[eÃ©]\s+es\s+esto/i.test(
-    question,
-  )
 }
 
 function digestFromAnswer(answer: ChatMessage['answer'], extra?: string): string | undefined {

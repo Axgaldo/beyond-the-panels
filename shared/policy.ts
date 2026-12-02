@@ -234,7 +234,7 @@ export function guardWatcherAnswer(
     sanitized.identifications = []
     if (!sanitized.answer) {
       if (sanitized.observations.length > 0) {
-        sanitized.answer = `On this page: ${sanitized.observations.slice(0, 3).join(' ')}`
+        sanitized.answer = `En esta página: ${sanitized.observations.slice(0, 3).join(' ')}`
       } else {
         return {
           answer: safeRefusal(),
@@ -247,7 +247,7 @@ export function guardWatcherAnswer(
         ...sanitized,
         followUp:
           sanitized.followUp ??
-          'Some details were withheld because they could reveal events beyond the page you shared.',
+          'He retenido parte de la respuesta: podía revelar acontecimientos más allá de las páginas que has compartido.',
       },
       gate: { decision: 'answer', reason: 'ok', code: 'ask-guard-redacted' },
     }
@@ -283,12 +283,12 @@ function redactSentences(text: string): string {
 export function safeRefusal(): WatcherAnswer {
   return {
     answer:
-      'I will not go beyond the pages you have shared. Tell me where you are in the story — issue and page — and I can help with what you have already read.',
+      'No voy a ir más allá de las páginas que has compartido. Dime por dónde vas en la historia —número y página— y podré ayudarte con lo que ya has leído.',
     observations: [],
     identifications: [],
     basis: 'observed',
     spoilerRisk: 'none',
-    followUp: 'You can also ask about what is visible in this page: expressions, dialogue, objects or layout.',
+    followUp: 'También puedes preguntarme por lo que se ve en esta página: expresiones, diálogo, objetos o composición.',
     suggestedQuestions: [],
   }
 }
@@ -315,7 +315,10 @@ export function parseWatcherAnswer(raw: unknown): WatcherAnswer | null {
     : []
 
   const basis: WatcherAnswer['basis'] =
-    value.basis === 'observed' || value.basis === 'identified' || value.basis === 'unconfirmed'
+    value.basis === 'observed' ||
+    value.basis === 'identified' ||
+    value.basis === 'unconfirmed' ||
+    value.basis === 'background'
       ? value.basis
       : 'identified'
   const spoilerRisk: WatcherAnswer['spoilerRisk'] =

@@ -37,8 +37,8 @@ export default defineConfig({
         name: 'Beyond the Panels',
         short_name: 'Beyond',
         description:
-          'A cosmic reading companion: ambient soundscapes for comics and a spoiler-safe multimodal Watcher.',
-        lang: 'en',
+          'Compañero de lectura cósmico: paisajes sonoros para leer cómics y un Vigilante multimodal que no cuenta spoilers.',
+        lang: 'es',
         dir: 'ltr',
         start_url: './',
         scope: './',
@@ -70,14 +70,14 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: 'Quick Translate',
-            short_name: 'Translate',
-            url: './#/watcher/translate',
+            name: 'El Vigilante',
+            short_name: 'Vigilante',
+            url: './#/watcher',
             icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
           },
           {
-            name: 'Sound Dimension',
-            short_name: 'Sound',
+            name: 'Dimensión Sonora',
+            short_name: 'Sonido',
             url: './#/sound',
             icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
           },

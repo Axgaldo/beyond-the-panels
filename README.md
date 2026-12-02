@@ -31,9 +31,10 @@ spoilers.
   Ascent, The Quiet Investigation, Far Frontier.
 - **Playback survives navigation** because the audio engine lives outside React
   routes.
-- Audio is not bundled yet. Assign files from your own library in the app
-  (stored in IndexedDB, never uploaded) or drop licensed files into
-  `public/audio` — see [`public/audio/README.md`](public/audio/README.md).
+- Audio is bundled: 12 music tracks and 6 ambience layers, licensed and
+  credited in [`public/audio/CREDITS.md`](public/audio/CREDITS.md). You can
+  still assign your own files in the app (stored in IndexedDB, never
+  uploaded) — see [`public/audio/README.md`](public/audio/README.md).
 - Music strategy, AI-generation licensing questions and the planned
   variants/stems pipeline are documented in
   [`docs/MUSIC_PIPELINE.md`](docs/MUSIC_PIPELINE.md).
@@ -59,8 +60,8 @@ A restrained comic identity: deep ink background, soft card outlines, Bangers
 display type and yellow/pink accents. Sound Dimension uses a player-first layout,
 six large colour-coded ambience panels with original vector art and a bottom-sheet
 mixer. The Watcher keeps the cosmic eye and speech-bubble language. No Marvel
-artwork, characters or logos are used. Audio files are not bundled yet, so the
-interface clearly marks demo slots instead of pretending to play them.
+artwork, characters or logos are used. Slots with a missing or broken file
+clearly show a Demo chip instead of pretending to play.
 
 ### The spoiler promise
 

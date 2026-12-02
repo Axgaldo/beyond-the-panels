@@ -1003,6 +1003,16 @@ language, heuristics, write discipline and layout priority.
 
 ### 18.6 Priority order (supersedes §17.5)
 
+**Status (2026-12-02, night): item 1 is done, deployed and verified live** —
+Spanish-only UI with `es.ts` as the single dictionary (en.ts and the EN/ES
+toggles deleted), "Responde siempre en español" in the Worker prompts, the
+mojibake regex fixed and extracted to `src/watcher/vision.ts`, Spanish guard
+prose, `basis: 'background'` rendered as "Conocimiento general", Spanish
+manifest/index.html, stale model copy fixed; 41 tests green, Worker version
+`670c6cb3`. Items 2–5 remain. Live evidence: a general question answered
+fully in Spanish with "BASE: CONOCIMIENTO GENERAL"; "¿Quién es este?" with
+an existing translation sent the image (~74 neurons, visual identifications).
+
 1. **Spanish-only pass** (18.5) + always-Spanish answers in the Worker + the
    mojibake fix with tests (18.3 F) + Spanish guard strings (18.3 G). This
    bundle is what makes the chatbot feel right to its only reader.
@@ -1029,5 +1039,10 @@ language, heuristics, write discipline and layout priority.
   dev-only artifacts; judge reliability only on the production preview.
 - `updateConversation` creates records from nothing: any call with a fresh id
   writes a ghost "Sin título" conversation that the list will show.
+- The PWA service worker precaches the app shell on `localhost:4173`; a new
+  production build can still be served from the old precache (autoUpdate only
+  refreshes on the next visit). After rebuilding, hard-reload or unregister
+  the SW (`navigator.serviceWorker.getRegistrations()`) before judging the
+  preview, or you will test the previous build by mistake.
 
 

@@ -7,6 +7,7 @@ import {
   mergeGlossary,
   parseWatcherAnswer,
   parseWatcherAnswerText,
+  safeRefusal,
   sanitizeSession,
   sanitizeUserText,
 } from '../shared/policy'
@@ -15,8 +16,9 @@ import { estimateNeurons, MODEL_PRICING } from '../shared/pricing'
 import { normalizeTranslation } from '../worker/src/translate'
 import { validateImage } from '../worker/src/images'
 import { AMBIENCE_LAYERS, AUDIO_PRESETS, MUSIC_CATEGORIES, MUSIC_TRACKS } from '../src/audio/catalog'
-import { en } from '../src/i18n/messages/en'
 import { es } from '../src/i18n/messages/es'
+import { questionNeedsVision } from '../src/watcher/vision'
+import { buildWatcherUserPrompt, WATCHER_SYSTEM } from '../worker/src/prompts'
 
 function session(overrides: Partial<ReadingSession> = {}): ReadingSession {
   return {
@@ -413,8 +415,8 @@ describe('audio catalogue', () => {
 })
 
 describe('i18n', () => {
-  it('has exactly the same keys in English and Spanish', () => {
-    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort())
+  it('ships a complete Spanish dictionary', () => {
+    expect(Object.keys(es).length).toBeGreaterThan(500)
   })
 
   it('has no empty translations', () => {
@@ -444,5 +446,55 @@ describe('fixture sanity', () => {
       confidence: 'medium',
     }
     expect(result.bubbles).toEqual([])
+  })
+})
+
+describe('vision heuristic (mojibake regression)', () => {
+  it('matches accented Spanish questions about the visible page', () => {
+    expect(questionNeedsVision('¿Quién es este?')).toBe(true)
+    expect(questionNeedsVision('¿Qué expresión tiene su cara?')).toBe(true)
+    expect(questionNeedsVision('¿Qué es este símbolo?')).toBe(true)
+    expect(questionNeedsVision('¿Qué ves en esta viñeta?')).toBe(true)
+  })
+
+  it('leaves general questions to the text model', () => {
+    expect(questionNeedsVision('Háblame de la etapa de Brubaker en Daredevil')).toBe(false)
+    expect(questionNeedsVision('¿Qué significa la palabra "clone"?')).toBe(false)
+  })
+})
+
+describe('watcher reply language', () => {
+  it('always instructs the model to answer in Spanish', () => {
+    for (const question of ['Who is Spider-Man?', '¿Quién es Spider-Man?']) {
+      const prompt = buildWatcherUserPrompt({ question, hasImage: false })
+      expect(prompt).toContain('Responde siempre en español.')
+    }
+  })
+
+  it('states the always-Spanish rule in the system prompt', () => {
+    expect(WATCHER_SYSTEM).toMatch(/spanish|español/i)
+  })
+})
+
+describe('spanish guard prose', () => {
+  it('redacts leaks and appends the Spanish withheld note', () => {
+    const guarded = guardWatcherAnswer(
+      {
+        answer: 'La figura lleva una capa roja. En un número posterior ella muere.',
+        observations: [],
+        identifications: [],
+        basis: 'observed',
+        spoilerRisk: 'none',
+      },
+      { session: confirmed(), question: '¿Quién es este?' },
+    )
+    expect(guarded.answer.answer.toLowerCase()).not.toContain('muere')
+    expect(guarded.answer.followUp ?? '').toContain('retenido')
+  })
+
+  it('refuses in Spanish', () => {
+    const refusal = safeRefusal()
+    expect(refusal.answer).toMatch(/No voy a ir más allá/)
+    expect(refusal.followUp ?? '').toMatch(/página/)
   })
 })

@@ -107,6 +107,11 @@ export async function handleAsk(
   if (!image && !pageDigest) {
     guarded.answer.observations = []
     guarded.answer.identifications = []
+    // Nothing was observed: the answer comes from general knowledge, and the
+    // UI must not claim "observed" evidence that does not exist.
+    if (guarded.gate.decision === 'answer') {
+      guarded.answer.basis = 'background'
+    }
   }
 
   return {

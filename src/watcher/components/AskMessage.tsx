@@ -101,7 +101,9 @@ export function AskMessageView({
                   ? t('ask.basisObserved')
                   : answer.basis === 'identified'
                     ? t('ask.basisIdentified')
-                    : t('ask.basisUnconfirmed')}
+                    : answer.basis === 'background'
+                      ? t('ask.basisBackground')
+                      : t('ask.basisUnconfirmed')}
               </span>
               {typeof message.neurons === 'number' && message.neurons > 0 && (
                 <span className="chip chip-violet !py-0.5 !text-[8.5px]">

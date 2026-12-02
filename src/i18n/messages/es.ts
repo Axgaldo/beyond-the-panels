@@ -1,6 +1,4 @@
-import type { Messages } from './en'
-
-export const es: Messages = {
+export const es = {
   'brand.name': 'Beyond the Panels',
   'brand.kicker': 'Un compañero de lectura para el multiverso',
   'brand.tagline': 'Sonido, mirada y secreto — alrededor de la página que tienes en las manos.',
@@ -193,7 +191,6 @@ export const es: Messages = {
   'home.watcherTitle': 'El Vigilante',
   'home.watcherDesc':
     'Fotografía una página para traducirla en segundos y pregunta por lo que se ve. Sin spoilers, sin suponer dónde estás.',
-  'home.watcherStat': 'Llama 3.2 Vision · con barrera anti-spoiler',
   'home.quickAction': 'Traducción rápida',
   'home.askAction': 'Preguntar al Vigilante',
   'home.sessionKicker': 'Sesión de lectura actual',
@@ -269,7 +266,6 @@ export const es: Messages = {
   'watcher.policyIdentifiedDesc': 'Una hipótesis cuidadosa, siempre etiquetada con su confianza.',
   'watcher.policyUnknown': 'Sin establecer',
   'watcher.policyUnknownDesc': 'Nunca se da por hecho. El Vigilante pregunta.',
-  'watcher.modelNote': 'Llama 3.2 11B Vision · Cloudflare Workers AI · barrera anti-spoiler en el servidor',
   'watcher.openTranslate': 'Abrir Traducción rápida',
   'watcher.openAsk': 'Abrir Preguntar al Vigilante',
   'watcher.readingTitle': 'La sesión tras el telón',
@@ -369,6 +365,7 @@ export const es: Messages = {
   'ask.basisObserved': 'Observado',
   'ask.basisIdentified': 'Identificado',
   'ask.basisUnconfirmed': 'Sin confirmar',
+  'ask.basisBackground': 'Conocimiento general',
   'ask.spoilerShield': 'Escudo anti-spoiler',
   'ask.spoilerShieldHint': 'Sin eventos futuros. Sin suponer tu progreso.',
   'ask.shieldActive': 'Escudo activo',
@@ -564,7 +561,8 @@ export const es: Messages = {
   'settings.madeBy': 'Creado por',
   'settings.sourceCode': 'Código fuente',
   'settings.revealWarning': 'Cambiar esto solo afecta a las respuestas futuras.',
-  'settings.modelNote': 'Ahora mismo usa Llama 3.2 11B Vision a través de tu Worker de Cloudflare.',
+  'settings.modelNote':
+    'Usa Llama 4 Scout para las imágenes y Mistral Small 3.1 para el texto, a través de tu Worker de Cloudflare.',
   'settings.storageUnavailable': 'El almacenamiento local no está disponible en este navegador.',
   'settings.confirmClear': 'Borrarlo todo',
   'settings.developer': 'Desarrollador',
@@ -624,4 +622,7 @@ export const es: Messages = {
   'onboarding.step2': 'Confirma dónde estás solo si quieres contexto más allá de la página.',
   'onboarding.step3': 'Comparte una fotografía siempre que necesites un segundo par de ojos.',
   'onboarding.action': 'Entendido',
-}
+} as const
+
+export type MessageKey = keyof typeof es
+export type Messages = Record<MessageKey, string>

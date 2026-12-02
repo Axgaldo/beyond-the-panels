@@ -16,7 +16,7 @@ export const LANGUAGE_NAMES: Record<TranslationLanguage, string> = {
   ja: '日本語',
 }
 
-export const UI_LANGUAGES = ['en', 'es'] as const
+export const UI_LANGUAGES = ['es'] as const
 export type UiLanguage = (typeof UI_LANGUAGES)[number]
 
 /**
@@ -29,7 +29,8 @@ export type UiLanguage = (typeof UI_LANGUAGES)[number]
 export const REVEAL_LEVELS = ['page-only', 'confirmed-context', 'extended'] as const
 export type RevealLevel = (typeof REVEAL_LEVELS)[number]
 
-export type KnowledgeBasis = 'observed' | 'identified' | 'unconfirmed'
+/** `background` marks answers built from general comics knowledge, with no page in sight. */
+export type KnowledgeBasis = 'observed' | 'identified' | 'unconfirmed' | 'background'
 
 export interface GlossaryEntry {
   /** Original term as printed in the comic. */

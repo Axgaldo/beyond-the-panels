@@ -8,27 +8,25 @@ import {
   type ReactNode,
 } from 'react'
 import { UI_LANGUAGES, type UiLanguage } from '@shared/types'
-import { en, type MessageKey, type Messages } from './messages/en'
-import { es } from './messages/es'
+import { es, type MessageKey, type Messages } from './messages/es'
 
 const STORAGE_KEY = 'btp.language'
-const DICTIONARIES: Record<UiLanguage, Messages> = { en, es }
+const DICTIONARIES: Record<UiLanguage, Messages> = { es }
 
 function readInitialLanguage(): UiLanguage {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved && UI_LANGUAGES.includes(saved as UiLanguage)) return saved as UiLanguage
   } catch {
-    // localStorage can be blocked; English remains a safe default.
+    // localStorage can be blocked; Spanish remains the default.
   }
-  return 'en'
+  return 'es'
 }
 
 export type TranslateParams = Record<string, string | number>
 
 export interface I18nValue {
   language: UiLanguage
-  setLanguage: (language: UiLanguage) => void
   t: (key: MessageKey, params?: TranslateParams) => string
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string
 }
@@ -36,7 +34,9 @@ export interface I18nValue {
 const I18nContext = createContext<I18nValue | null>(null)
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<UiLanguage>(readInitialLanguage)
+  // The app is Spanish-only: the language never changes after mount. The
+  // effect below still normalises stale localStorage values ('en') to 'es'.
+  const [language] = useState<UiLanguage>(readInitialLanguage)
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -47,13 +47,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, [language])
 
-  const setLanguage = useCallback((next: UiLanguage) => {
-    if (UI_LANGUAGES.includes(next)) setLanguageState(next)
-  }, [])
-
   const t = useCallback(
     (key: MessageKey, params?: TranslateParams) => {
-      const template = DICTIONARIES[language][key] ?? en[key] ?? key
+      const template = DICTIONARIES[language][key] ?? key
       if (!params) return template
       return template.replace(/\{(\w+)\}/g, (match, name: string) =>
         Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
@@ -64,13 +60,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const formatNumber = useCallback(
     (value: number, options?: Intl.NumberFormatOptions) =>
-      new Intl.NumberFormat(language === 'es' ? 'es-ES' : 'en-US', options).format(value),
+      new Intl.NumberFormat('es-ES', options).format(value),
     [language],
   )
 
   const value = useMemo(
-    () => ({ language, setLanguage, t, formatNumber }),
-    [language, setLanguage, t, formatNumber],
+    () => ({ language, t, formatNumber }),
+    [language, t, formatNumber],
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

@@ -4,7 +4,6 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AudioLines, Eye, House, Settings2 } from 'lucide-react'
 import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from './Sigil'
-import { LanguageToggle } from './LanguageToggle'
 
 interface NavItem {
   to: string
@@ -133,7 +132,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <TopNav />
 
           <div className="flex items-center gap-1 sm:gap-1.5">
-            <LanguageToggle />
             <Link
               to="/settings"
               className="icon-btn h-8 w-8"
