@@ -214,7 +214,6 @@ export const es = {
   'home.open': 'Abrir',
   'home.startSession': 'Empezar sesión',
   'watcher.modeQuick': 'Traducción rápida y económica',
-  'watcher.subtitle': 'Una página. Tradúcela o pregunta sobre ella.',
   'watcher.uploadTitle': 'Añadir una página de cómic',
   'watcher.uploadHint': 'Fotografía o elige la página que estás leyendo.',
   'watcher.choose': 'Elegir imagen',
@@ -237,6 +236,7 @@ export const es = {
     'Pregunta por un cómic, un personaje o una escena. Adjunta una página cuando quieras que la lea.',
   'watcher.contextHint':
     'Contexto activo: responde dudas generales, pero no revela nada más allá de lo que has leído.',
+  'watcher.contextChip': 'Contexto activo',
   'watcher.history': 'Chats',
   'watcher.newChat': 'Nueva conversación',
   'watcher.noChats': 'Aún no hay conversaciones.',

@@ -113,6 +113,11 @@ function MobileNav() {
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const section = useSectionLabel()
+  const { pathname } = useLocation()
+  // The Watcher manages its own full-height column (growing thread + composer
+  // pinned above the mobile nav), so it gets a fixed-height, non-scrolling
+  // main. Every other page keeps the normal document flow.
+  const tall = pathname.startsWith('/watcher')
 
   useEffect(() => {
     document.title = `${t(section)} · ${t('brand.name')}`
@@ -121,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative z-10 min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-line/60 bg-[#09080d]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[58px] w-full max-w-[var(--page-width)] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
+        <div className="mx-auto flex h-[var(--shell-header)] w-full max-w-[var(--page-width)] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <Link to="/" className="group flex min-w-0 items-center gap-2.5" aria-label={t('brand.name')}>
             <Sigil size={28} className="shrink-0" />
             <span className="truncate font-display text-[18px] tracking-[0.03em] text-star">
@@ -144,7 +149,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[var(--page-width)] px-3 pb-32 pt-4 sm:px-5 sm:pt-6 lg:px-7 lg:pb-24 lg:pt-7">
+      <main
+        className={
+          tall
+            ? 'mx-auto flex h-[calc(100dvh_-_var(--shell-header))] w-full max-w-[var(--page-width)] flex-col overflow-hidden px-3 pb-[calc(3.25rem_+_var(--safe-bottom))] pt-3 sm:px-5 lg:px-7 lg:pb-2 lg:pt-5'
+            : 'mx-auto w-full max-w-[var(--page-width)] px-3 pb-32 pt-4 sm:px-5 sm:pt-6 lg:px-7 lg:pb-24 lg:pt-7'
+        }
+      >
         {children}
       </main>
 

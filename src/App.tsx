@@ -60,7 +60,7 @@ export default function App() {
       <AppShell>
         <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
-            <div key={location.pathname} className="page-enter">
+            <div key={location.pathname} className="page-enter flex h-full min-h-0 flex-col">
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/sound" element={<SoundPage />} />

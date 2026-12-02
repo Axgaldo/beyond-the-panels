@@ -31,6 +31,8 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-top: env(safe-area-inset-top, 0px);
     --page-width: 1360px;
+    /* Height of the sticky app header; keep in sync with AppShell. */
+    --shell-header: 58px;
   }
 
   * {

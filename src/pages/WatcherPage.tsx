@@ -645,10 +645,10 @@ export default function WatcherPage() {
   )
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className="hidden lg:block">
-          <div className="panel sticky top-20 flex max-h-[calc(100dvh-7rem)] flex-col p-2">
+    <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 lg:block">
+          <div className="panel flex h-full flex-col p-2">
             <button
               type="button"
               className="btn btn-secondary btn-sm w-full justify-start"
@@ -661,24 +661,30 @@ export default function WatcherPage() {
           </div>
         </aside>
 
-        <div className="min-w-0">
-          <header className="mb-3 flex flex-wrap items-start justify-between gap-2 px-1">
-            <div className="min-w-0">
-              <h1 className="font-display text-[clamp(1.8rem,5vw,3rem)] text-star">
-                {t('home.watcherTitle')}
-              </h1>
-              <p className="mt-1 text-[12px] text-mist/60">{t('watcher.subtitle')}</p>
-            </div>
-            <div className="flex items-center gap-2">
+        <div className="flex min-h-0 min-w-0 flex-col gap-2">
+          <header className="flex items-center justify-between gap-2 px-1">
+            <h1 className="font-display text-[clamp(1.35rem,4.5vw,2.4rem)] leading-tight text-star">
+              {t('home.watcherTitle')}
+            </h1>
+            <div className="flex shrink-0 items-center gap-2">
               <SpoilerShieldChip />
+              {session && (
+                <span
+                  className="chip hidden !text-[8.5px] min-[430px]:inline-flex"
+                  title={t('watcher.contextHint')}
+                >
+                  {t('watcher.contextChip')}
+                </span>
+              )}
               <button
                 type="button"
-                className="btn btn-secondary btn-sm min-h-10 lg:hidden"
+                className="btn btn-secondary btn-sm min-h-9 lg:hidden"
                 onClick={() => setHistoryOpen(true)}
                 aria-label={t('watcher.history')}
+                title={t('watcher.history')}
               >
                 <History size={14} />
-                {t('watcher.history')}
+                <span className="hidden min-[430px]:inline">{t('watcher.history')}</span>
                 {conversations.length > 0 && (
                   <span className="rounded-full bg-comic-yellow px-1.5 text-[9px] font-bold text-ink">
                     {conversations.length}
@@ -687,10 +693,6 @@ export default function WatcherPage() {
               </button>
             </div>
           </header>
-
-          {session && (
-            <p className="mb-3 px-1 text-[10px] text-mist/40">{t('watcher.contextHint')}</p>
-          )}
       <input
         ref={galleryRef}
         type="file"
@@ -715,11 +717,11 @@ export default function WatcherPage() {
       />
 
       {activePage ? (
-        <div className="panel mt-3 p-2.5">
-          <div className="flex gap-2.5">
+        <div className="panel shrink-0 p-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-black/30"
+              className="h-12 w-9 shrink-0 overflow-hidden rounded-lg bg-black/30"
               onClick={() => setViewerOpen(true)}
               aria-label={t('watcher.viewPage')}
             >
@@ -730,11 +732,13 @@ export default function WatcherPage() {
               />
             </button>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-star">
+              <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-star">
                   {t('watcher.page', { n: pages.indexOf(activePage) + 1 })}
                 </span>
-                {activePage.result && <span className="chip chip-amber">{t('watcher.translated')}</span>}
+                {activePage.result && (
+                  <span className="chip chip-amber shrink-0">{t('watcher.translated')}</span>
+                )}
                 {activePage.status === 'translating' && (
                   <span className="inline-flex items-center gap-1 text-[9px] text-comic-yellow">
                     <Loader2 size={9} className="animate-spin" />
@@ -742,85 +746,97 @@ export default function WatcherPage() {
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <select
-                  value={targetLanguage}
-                  onChange={(event) => setTargetLanguage(event.target.value as TranslationLanguage)}
-                  className="field field-select min-h-10 !w-auto !py-2 !text-[16px] sm:!text-[11px]"
-                  aria-label={t('quick.targetLanguage')}
-                >
-                  {TRANSLATION_LANGUAGES.map((code) => (
-                    <option key={code} value={code}>
-                      {LANGUAGE_NAMES[code]}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm min-h-10"
-                  onClick={() => {
-                    if (activePage.result) setTranslationOpen((open) => !open)
-                    else void translateOne(activePage.key)
-                  }}
-                  disabled={activePage.status === 'translating'}
-                >
-                  <ScanText size={11} />
-                  {activePage.status === 'translating'
-                    ? t('watcher.translating')
-                    : activePage.result
-                      ? translationOpen
-                        ? t('watcher.hideTranslation')
-                        : t('watcher.showTranslation')
-                      : t('watcher.translateAction')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm min-h-10"
-                  onClick={() => rescanPage(activePage)}
-                >
-                  <RefreshCcw size={11} />
-                  {t('watcher.rescan')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm min-h-10"
-                  onClick={() => galleryRef.current?.click()}
-                >
-                  <Plus size={11} />
-                  {t('watcher.addPage')}
-                </button>
-                {pages.length > 1 && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm min-h-10"
-                    onClick={() => void translateAll()}
-                    disabled={processingAll}
-                  >
-                    {processingAll && <Loader2 size={11} className="animate-spin" />}
-                    {t('watcher.translateAll')}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="icon-btn h-10 w-10 text-rose-200/70"
-                  onClick={() => removePage(activePage.key)}
-                  aria-label={t('watcher.removePage')}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-              <p className="mt-1 text-[9px] text-mist/40">{t('watcher.tapToZoom')}</p>
+              <p className="mt-0.5 truncate text-[9px] text-mist/40">{t('watcher.tapToZoom')}</p>
             </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm shrink-0"
+              onClick={focusComposer}
+            >
+              <Sparkles size={11} />
+              {t('watcher.askAbout')}
+            </button>
+          </div>
+
+          <div className="no-scrollbar mt-1.5 flex items-center gap-1.5 overflow-x-auto border-t border-line/50 pt-1.5">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm shrink-0"
+              onClick={() => {
+                if (activePage.result) setTranslationOpen((open) => !open)
+                else void translateOne(activePage.key)
+              }}
+              disabled={activePage.status === 'translating'}
+            >
+              <ScanText size={11} />
+              {activePage.status === 'translating'
+                ? t('watcher.translating')
+                : activePage.result
+                  ? translationOpen
+                    ? t('watcher.hideTranslation')
+                    : t('watcher.showTranslation')
+                  : t('watcher.translateAction')}
+            </button>
+            <select
+              value={targetLanguage}
+              onChange={(event) => setTargetLanguage(event.target.value as TranslationLanguage)}
+              className="field field-select min-h-9 !w-auto shrink-0 !py-1 !text-[16px] sm:!text-[11px]"
+              aria-label={t('quick.targetLanguage')}
+            >
+              {TRANSLATION_LANGUAGES.map((code) => (
+                <option key={code} value={code}>
+                  {LANGUAGE_NAMES[code]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="icon-btn h-9 w-9"
+              onClick={() => rescanPage(activePage)}
+              aria-label={t('watcher.rescan')}
+              title={t('watcher.rescan')}
+            >
+              <RefreshCcw size={12} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn h-9 w-9"
+              onClick={() => galleryRef.current?.click()}
+              aria-label={t('watcher.addPage')}
+              title={t('watcher.addPage')}
+            >
+              <Plus size={12} />
+            </button>
+            {pages.length > 1 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => void translateAll()}
+                disabled={processingAll}
+              >
+                {processingAll && <Loader2 size={11} className="animate-spin" />}
+                {t('watcher.translateAll')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn ml-auto h-9 w-9 text-rose-200/70"
+              onClick={() => removePage(activePage.key)}
+              aria-label={t('watcher.removePage')}
+              title={t('watcher.removePage')}
+            >
+              <Trash2 size={12} />
+            </button>
           </div>
 
           {pages.length > 1 && (
-            <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto border-t border-line/50 pt-2">
+            <div className="no-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto">
               {pages.map((page, index) => (
                 <button
                   key={page.key}
                   type="button"
                   onClick={() => setActiveKey(page.key)}
-                  className={`relative h-14 w-10 shrink-0 overflow-hidden rounded-md border ${
+                  className={`relative h-12 w-9 shrink-0 overflow-hidden rounded-md border ${
                     page.key === activePage.key
                       ? 'border-comic-yellow'
                       : 'border-line/50 opacity-60 hover:opacity-100'
@@ -850,7 +866,7 @@ export default function WatcherPage() {
             setDragging(false)
             if (event.dataTransfer.files.length) void addFiles(event.dataTransfer.files)
           }}
-          className={`panel mt-3 flex items-center gap-2.5 p-2.5 ${
+          className={`panel shrink-0 flex items-center gap-2.5 p-2 ${
             dragging ? 'border-comic-yellow/60' : ''
           }`}
         >
@@ -859,7 +875,8 @@ export default function WatcherPage() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[11.5px] font-semibold text-star">{t('watcher.uploadTitle')}</p>
-            <p className="text-[10px] leading-tight text-mist/45">{t('watcher.uploadHintShort')}</p>          </div>
+            <p className="text-[10px] leading-tight text-mist/45">{t('watcher.uploadHintShort')}</p>
+          </div>
           <button
             type="button"
             className="btn btn-secondary btn-sm min-h-10"
@@ -880,7 +897,7 @@ export default function WatcherPage() {
       )}
 
       {activePage?.result && translationOpen && (
-        <div className="panel mt-3 p-3">
+        <div className="panel shrink-0 p-3">
           <TranslationView
             result={activePage.result}
             cached={activePage.cached}
@@ -893,7 +910,7 @@ export default function WatcherPage() {
       )}
 
       {activePage?.status === 'error' && (
-        <div className="panel mt-3 flex flex-wrap items-center gap-2 border-rose-300/20 bg-rose-300/[0.04] p-3">
+        <div className="panel shrink-0 flex flex-wrap items-center gap-2 border-rose-300/20 bg-rose-300/[0.04] p-3">
           <p className="min-w-0 flex-1 text-[11.5px] text-rose-100/80">
             {t(activePage.errorKey ?? 'errors.generic')}
           </p>
@@ -912,10 +929,10 @@ export default function WatcherPage() {
         </div>
       )}
 
-      <section className="panel mt-3 flex min-h-0 flex-col overflow-hidden">
+      <section className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           ref={threadRef}
-          className="flex max-h-[29vh] min-h-[140px] flex-1 flex-col gap-3 overflow-y-auto p-3 sm:max-h-[52vh]"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
         >
           {visibleMessages.length === 0 && !thinking && (
             <div className="flex flex-col items-center justify-center px-2 py-6 text-center">

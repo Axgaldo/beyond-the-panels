@@ -1003,15 +1003,24 @@ language, heuristics, write discipline and layout priority.
 
 ### 18.6 Priority order (supersedes §17.5)
 
-**Status (2026-12-02, night): item 1 is done, deployed and verified live** —
-Spanish-only UI with `es.ts` as the single dictionary (en.ts and the EN/ES
-toggles deleted), "Responde siempre en español" in the Worker prompts, the
-mojibake regex fixed and extracted to `src/watcher/vision.ts`, Spanish guard
-prose, `basis: 'background'` rendered as "Conocimiento general", Spanish
-manifest/index.html, stale model copy fixed; 41 tests green, Worker version
-`670c6cb3`. Items 2–5 remain. Live evidence: a general question answered
-fully in Spanish with "BASE: CONOCIMIENTO GENERAL"; "¿Quién es este?" with
-an existing translation sent the image (~74 neurons, visual identifications).
+**Status (2026-12-02, night): items 1 and 2 are done, deployed and verified
+live.** Item 1 — Spanish-only UI with `es.ts` as the single dictionary (en.ts
+and the EN/ES toggles deleted), "Responde siempre en español" in the Worker
+prompts, the mojibake regex fixed and extracted to `src/watcher/vision.ts`,
+Spanish guard prose, `basis: 'background'` rendered as "Conocimiento
+general", Spanish manifest/index.html, stale model copy fixed; Worker version
+`670c6cb3`. Live evidence: a general question answered fully in Spanish with
+"BASE: CONOCIMIENTO GENERAL"; "¿Quién es este?" with an existing translation
+sent the image (~74 neurons, visual identifications). Item 2 — chat-first
+layout: route-aware full-height `main` (`AppShell` "tall" branch), the page
+card collapsed to a compact bar with **"Preguntar por esta página" as the only
+yellow action** (focuses the composer; Translate is secondary), thread
+`min-h-0 flex-1` with no caps. Measured: thread 57 % of the viewport at
+390×844 and 33 % at 320×568, composer flush above the nav at both sizes; a
+vision-model QA pass (GPT-6 Luna over real screenshots) confirmed the chat is
+the visual centre at 390 and flagged the small-screen clips, which were then
+fixed (header chips collapse under 430 px, icon-only Chats button, no-wrap
+page title row, slimmer thumbnail). Items 3–5 remain.
 
 1. **Spanish-only pass** (18.5) + always-Spanish answers in the Worker + the
    mojibake fix with tests (18.3 F) + Spanish guard strings (18.3 G). This
@@ -1044,5 +1053,13 @@ an existing translation sent the image (~74 neurons, visual identifications).
   refreshes on the next visit). After rebuilding, hard-reload or unregister
   the SW (`navigator.serviceWorker.getRegistrations()`) before judging the
   preview, or you will test the previous build by mistake.
+- Tailwind arbitrary `calc()` values need underscores around the operators:
+  `h-[calc(100dvh_-_var(--shell-header))]` works,
+  `h-[calc(100dvh-var(--shell-header))]` is invalid CSS and is silently
+  ignored — the page then renders unconstrained.
+- The route-transition wrapper `div.page-enter` (App.tsx) sits between
+  `main` and the page root. Any full-height page needs that wrapper to be
+  `flex h-full min-h-0 flex-col`, or the flex height chain breaks at the
+  first hop.
 
 
