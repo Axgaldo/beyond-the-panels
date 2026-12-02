@@ -1,17 +1,18 @@
 # Beyond the Panels — AI Worker
 
-Cloudflare Worker that proxies all inference to **Cloudflare Workers AI** using
-`@cf/meta/llama-3.2-11b-vision-instruct`. The browser never sees an API token.
+Cloudflare Worker that proxies all inference to **Cloudflare Workers AI**:
+Llama 4 Scout for image turns and Mistral Small 3.1 for text. The browser never
+sees an API token.
 
 ## One-time setup
 
 1. Install Wrangler (already a dev dependency at the repo root).
 2. Authenticate: `npx wrangler login`.
-3. Accept the Meta Llama licence once for your account by running the model with
+3. Accept the model licences once for your account by running each model with
    `{"prompt":"agree"}`. E.g. from the Workers AI dashboard or:
 
    ```bash
-   curl -X POST "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/run/@cf/meta/llama-3.2-11b-vision-instruct" \
+   curl -X POST "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/run/@cf/meta/llama-4-scout-17b-16e-instruct" \
      -H "Authorization: Bearer <API_TOKEN>" \
      -H "Content-Type: application/json" \
      -d '{"prompt":"agree"}'
@@ -45,7 +46,8 @@ backend**.
 
 | Variable | Meaning |
 | --- | --- |
-| `VISION_MODEL` | Workers AI model id. Defaults to Llama 3.2 11B Vision. |
+| `VISION_MODEL` | Model for image turns (translation, page digest). Defaults to Llama 4 Scout. |
+| `TEXT_MODEL` | Model for text-only chat. Defaults to Mistral Small 3.1. |
 | `ALLOWED_ORIGINS` | Comma-separated exact origins allowed by CORS. |
 | `ALLOW_GITHUB_PAGES` | `true` (default) allows any `https://*.github.io` origin. Set `false` and list exact origins for a tighter setup. |
 | `MAX_REQUESTS_PER_DAY_PER_IP` | Best-effort daily cap per IP (default 120). |

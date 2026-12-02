@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom'
-import { BookOpenText, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { BookOpenText, ShieldCheck } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import type { ReadingSession } from '@shared/types'
 import { sessionPositionLabel } from '@/store/sessions'
@@ -35,15 +34,6 @@ export function ReadingContextBar({ session }: { session: ReadingSession }) {
           </span>
         </div>
       </div>
-      <Link
-        to="/reading"
-        className="btn btn-ghost btn-sm shrink-0 !px-2"
-        aria-label={t('ask.openSession')}
-        title={t('ask.openSession')}
-      >
-        <SlidersHorizontal size={12} />
-        <span className="hidden sm:inline">{t('ask.openSession')}</span>
-      </Link>
     </div>
   )
 }

@@ -24,7 +24,7 @@ export const usePrefsStore = create<PrefsState>()(
   persist(
     (set) => ({
       reduceMotion: prefersReducedMotion(),
-      defaultRevealLevel: 'page-only',
+      defaultRevealLevel: 'extended',
       defaultTargetLanguage: 'es',
       backendUrl: '',
       onboardingSeen: false,
@@ -36,7 +36,15 @@ export const usePrefsStore = create<PrefsState>()(
     }),
     {
       name: 'btp.prefs',
-      version: 1,
+      version: 2,
+      // Contexto (extended) is the default from v0.2: the Watcher answers
+      // general questions and uses background knowledge, still refusing future
+      // plot events. Existing installs move once; the setting remains editable.
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Partial<PrefsState>
+        if (version < 2) state.defaultRevealLevel = 'extended'
+        return state as PrefsState
+      },
       partialize: (state) => ({
         reduceMotion: state.reduceMotion,
         defaultRevealLevel: state.defaultRevealLevel,

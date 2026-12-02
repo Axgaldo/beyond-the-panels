@@ -1,5 +1,5 @@
 import type { AskRequestBody, HealthResponseBody, TranslateRequestBody } from '../../shared/api'
-import { utcDayKey } from '../../shared/pricing'
+import { TEXT_MODEL, VISION_MODEL, utcDayKey } from '../../shared/pricing'
 import { APP_LIMITS, TRANSLATION_LANGUAGES, type TranslationLanguage } from '../../shared/types'
 import { handleAsk } from './ask'
 import {
@@ -15,6 +15,7 @@ import {
   type Env,
 } from './http'
 import { handleTranslate } from './translate'
+import { runVision } from './ai'
 
 const BURST_LIMIT = 20
 const BURST_WINDOW_MS = 60_000
@@ -39,7 +40,8 @@ export default {
         const body: HealthResponseBody = {
           ok: true,
           service: 'beyond-the-panels-ai',
-          model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+          model: env.VISION_MODEL ?? VISION_MODEL,
+          textModel: env.TEXT_MODEL ?? TEXT_MODEL,
           freeNeuronsPerDay: 10_000,
           acceptImages: ['image/jpeg', 'image/png', 'image/webp'],
           limits: {
@@ -48,6 +50,36 @@ export default {
           },
         }
         return withCors(jsonResponse(body), cors)
+      }
+
+      if (route === '/v1/warmup' && request.method === 'POST') {
+        const visionModel = env.VISION_MODEL ?? VISION_MODEL
+        const textModel = env.TEXT_MODEL ?? TEXT_MODEL
+        const [vision, text] = await Promise.all([
+          runVision(env, {
+            system: 'Reply with the single word OK.',
+            user: 'ping',
+            model: visionModel,
+            maxTokens: 4,
+            temperature: 0,
+          }),
+          runVision(env, {
+            system: 'Reply with the single word OK.',
+            user: 'ping',
+            model: textModel,
+            maxTokens: 4,
+            temperature: 0,
+          }),
+        ])
+        return withCors(
+          jsonResponse({
+            ok: true,
+            model: visionModel,
+            textModel,
+            inferenceMs: Math.max(vision.inferenceMs, text.inferenceMs),
+          }),
+          cors,
+        )
       }
 
       if ((route === '/v1/translate' || route === '/v1/ask') && request.method === 'POST') {

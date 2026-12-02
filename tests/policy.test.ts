@@ -116,6 +116,27 @@ describe('spoiler gate', () => {
     expect(gate.requiredAction).toBe('provide-image')
   })
 
+  it('answers general comics questions without a page', () => {
+    const gate = evaluateAskGate({
+      question: 'Who is Daredevil, and what is the Ed Brubaker run known for?',
+      hasImage: false,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'extended' }),
+    })
+    expect(gate.decision).toBe('answer')
+  })
+
+  it('still needs a page for deictic questions', () => {
+    const gate = evaluateAskGate({
+      question: '¿Qué dice esta viñeta?',
+      hasImage: false,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'extended' }),
+    })
+    expect(gate.decision).toBe('clarify')
+    expect(gate.requiredAction).toBe('provide-image')
+  })
+
   it('accepts a page digest for follow-up questions', () => {
     const gate = evaluateAskGate({
       question: 'Who is this character?',

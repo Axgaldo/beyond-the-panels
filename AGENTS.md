@@ -12,8 +12,8 @@ they read Marvel comics. It has two experiences and one hard promise:
 1. **Sound Dimension** — a continuous, layered ambient music engine (music moods
    + environment layers) that keeps playing across navigation.
 2. **The Watcher** — a multimodal assistant (Quick Translate + Ask) built on
-   Cloudflare Workers AI with **Llama 3.2 11B Vision**, reachable only through a
-   Cloudflare Worker.
+   Cloudflare Workers AI: **Llama 4 Scout** for image turns and **Mistral Small
+   3.1** for text, reachable only through a Cloudflare Worker.
 3. **No spoilers** — the Watcher never assumes the comic, issue, volume, page or
    reading progress, and never reveals events beyond what the reader has
    confirmed. This is enforced by backend gates, not only by a prompt.
@@ -51,10 +51,14 @@ UI assets are used.
   no textures, no sunbursts, no stacked decorations. Bangers is used only for
   display headings; Inter handles all UI. Yellow and pink are the only loud
   accents.
-- The Watcher is now **one workspace**, not two assistants. A page is added once;
-  Translate and Ask are two modes over the same image, translation and session.
-  Text questions reuse the translation without re-sending the image; visual
-  questions send the image once and then use a page digest.
+- The Watcher is one workspace. A page is optional: general questions work
+  without one, and the chat is saved automatically. **Contexto is the default**:
+  background knowledge is allowed, future plot stays blocked. The Reading page is
+  removed (`/reading` redirects to `/watcher`); the reading session is now an
+  internal record, not a form.
+- Models are routed by input: **Llama 4 Scout** for anything with an image,
+  **Mistral Small 3.1** for text. Translation runs Scout for OCR and a cheap
+  Mistral pass for natural language. A warm-up call fires when the Watcher mounts.
 - Sound Dimension is player-first: a single now-playing/mixer card, six large
   ambience panels with original vector art, compact presets and a separate mixer
   sheet. Audio is bundled and complete: 12 music tracks and 6 ambience layers
@@ -66,7 +70,7 @@ UI assets are used.
   (gitignored).
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
-  the client for immediate feedback; 32 unit tests pass.
+  the client for immediate feedback; 35 unit tests pass.
 - Documentation: this file + `README.md` + `public/audio/README.md` +
   `docs/MUSIC_PIPELINE.md` + `docs/MUSIC_PROMPTS.md`.
 - Music strategy: documented but **not decided/implemented**. No AI music has been
@@ -90,8 +94,11 @@ UI assets are used.
 ## 3. Non-negotiable constraints (from the brief)
 
 - AI requests go through Cloudflare Workers; **no credentials in frontend**.
-- Only `@cf/meta/llama-3.2-11b-vision-instruct` by default. Model id is
-  configurable via `VISION_MODEL`; do not add providers casually.
+- Workers AI only: `VISION_MODEL` for image turns (default Llama 4 Scout) and
+  `TEXT_MODEL` for text chat (default Mistral Small 3.1). **Image payloads are
+  model-specific**: Llama 3.2 Vision takes a top-level `image`; Scout and Mistral
+  need OpenAI-style content parts and otherwise answer without seeing the page.
+  Do not add providers casually.
 - GitHub Pages hosting via GitHub Actions. No traditional database, no Firebase,
   no paid infrastructure required.
 - Client-side preferences/sessions; IndexedDB for images, translations, audio and
@@ -100,7 +107,10 @@ UI assets are used.
 - Music must not stop or restart when navigating. The engine lives outside React
   routes.
 - Spoil protection cannot be prompt-only. Keep the pre-inference gate and the
-  post-inference guard intact.
+  post-inference guard intact. **Contexto** (owner decision, 2026-12-02) allows
+  general background knowledge and questions without a photo, but future events,
+  deaths, twists, endings and secret identities stay blocked. A question that
+  points at the page ("this panel", "qué dice esta viñeta") still needs one.
 - Never infer reading progress from a character/series identification.
 - Sound is an ambient experience, not an SFX board. The owner approved
   AI-generated music (Treblo) on 2026-12-01, so it is allowed, but every file
@@ -158,7 +168,7 @@ src/
     chatStorage.ts             Per-session chat history in IndexedDB
     components/                TranslationView, AskMessage, GateCard, context bar
     errors.ts                  API error → i18n key
-  pages/                       Home, Sound, unified Watcher, Reading, Usage, Settings
+  pages/                       Home, Sound, unified Watcher, Usage, Settings
   store/                       prefs, sessions, usage, toasts
   i18n/                        Flat EN/ES dictionaries + provider
   lib/db.ts                    Dexie schema
@@ -258,6 +268,13 @@ only choose the initial mode). A photograph is the entry point:
 
 ### 6.4 Translation performance and Ask
 
+**Current baseline (2026-12-02, live Worker, real page photos):** Scout reads the
+page at **~2.2–3k image tokens** (Llama 3.2 needed 6.7k), translation completes in
+**~6.5 s warm** plus ~1 s for the Mistral polish pass; text-only Ask ~3.5 s; Ask
+with an image ~6–9 s. A cold vision model costs 15–20 s for the first page, which
+is why `/v1/warmup` loads both models when the Watcher mounts. Numbers below are
+from the Llama 3.2 era and kept for history.
+
 - Client compression: long edge 1700 px, JPEG quality ladder, target ≤ ~2.15 MB;
   the prepared blob is hashed (SHA-256), stored in IndexedDB and reused for both
   modes. Measured test images were 87–137 KB and the network delta was ~0.2 s.
@@ -289,12 +306,13 @@ only choose the initial mode). A photograph is the entry point:
 
 ### 6.5 Reading sessions & reveal levels
 
-`ReadingSession` (shared type) contains a user-confirmed position, reveal level,
-characters met, glossary and confirmed facts. Progress is only set by an explicit
-save in `ReadingPage`; `sanitizeSession` strips a confirmation timestamp that has
-no actual position, and strips unconfirmed facts. “Extended” still never allows
-future events. The compact context sent to the model is bounded (≤ 60 glossary
-entries, ≤ 30 names, ≤ 24 facts, ≤ 16 facts in prompt).
+`ReadingSession` (shared type) is now an **internal record**: the app creates one
+per conversation and the reader never fills a form. It holds a confirmed position
+if the reader states one in chat, a reveal level, characters met, glossary and
+confirmed facts. `sanitizeSession` strips a confirmation timestamp that has no
+actual position, and strips unconfirmed facts. “Extended” (the **Contexto**
+default) still never allows future events. The compact context sent to the model
+is bounded (≤ 60 glossary entries, ≤ 30 names, ≤ 24 facts, ≤ 16 facts in prompt).
 
 ### 6.6 Spoiler safeguards (do not weaken)
 
@@ -302,7 +320,8 @@ entries, ≤ 30 names, ≤ 24 facts, ≤ 16 facts in prompt).
 
 1. **`evaluateAskGate`** (pre-inference):
    - empty question → clarify
-   - no image/translation/digest → needs image
+   - a question that points at the page (“this panel”, “qué dice esta viñeta”)
+     and no image/translation/digest → needs image; general questions pass
    - asks about future/ending/death/reveals (EN + ES patterns) → **refuse**
    - needs prior narrative context and no confirmed progress → clarify
    - page-only reveal level for narrative context → clarify
@@ -344,15 +363,16 @@ tests over weakening the gate. Do not add a “disable spoiler protection” swi
 
 ## 8. Usage monitoring
 
-`shared/pricing.ts` contains a snapshot of the Workers AI vision pricing:
-4,410 neurons / M input tokens and 61,493 / M output tokens; 10,000 free
-neurons/day. The live model reports its own usage; a typical 900×1300 test page
-consumed ~6,900 prompt tokens and ~40 neurons for translation, ~50 neurons for an
-Ask answer. The Worker falls back to text + a 6,000-token image allowance only
-when reported usage is absent. The client stores daily totals in `btp.usage` and
-shows a budget ring and 7-day chart. These are **estimates**; the Cloudflare
-dashboard is the source of truth. Quick Translate cache hits spend nothing and
-are not recorded.
+`shared/pricing.ts` holds per-model neuron rates derived from the published
+$/million-token prices at $11 per million neurons: Llama 4 Scout 24,545 in /
+77,273 out; Mistral Small 3.1 31,909 / 50,455; Llama 3.2 11B 4,410 / 61,493.
+10,000 free neurons/day. A real page (Immortal Hulk photo) consumed ~3,000 prompt
+tokens and **~93 neurons** for the full translation including the polish pass;
+text Ask ~38 neurons; Ask with an image ~74. The Worker falls back to text + a
+3,000-token image allowance only when reported usage is absent. The client stores
+daily totals in `btp.usage` and shows a budget ring and 7-day chart. These are
+**estimates**; the Cloudflare dashboard is the source of truth. Quick Translate
+cache hits spend nothing and are not recorded.
 
 ## 9. Development
 
@@ -431,10 +451,11 @@ Do not generate music with AI. Do not remove the licensing requirement.
   Inter for UI. Soft 1px borders, 16–18px radii, no textures, halftones, sunbursts
   or hard offset shadows. Yellow and pink are the only loud accents; other colour
   comes from the ambience artwork.
-- **Navigation:** desktop top bar (Sound / Watcher / Reading); mobile bottom bar
-  with four short tabs (Home / Sound / Watcher / Reading). Settings is a single
-  header icon; the neuron counter lives in Settings → Usage, not in the header.
-  Do not reintroduce the 248px sidebar, separate Quick/Ask tabs or usage chip.
+- **Navigation:** desktop top bar (Sound / Watcher); mobile bottom bar with Home /
+  Sound / Watcher. The Reading page is gone (`/reading` redirects to `/watcher`).
+  Settings is a single header icon; the neuron counter lives in Settings → Usage,
+  not in the header. Do not reintroduce the 248px sidebar, separate Quick/Ask tabs
+  or usage chip.
 - **Layout:** mobile first. One player-first Sound layout; controls in the mixer
   bottom sheet or modals; no dashboard of stats. The Watcher is one workspace:
   page first, then Translate/Ask on the same page.
@@ -453,7 +474,7 @@ Do not generate music with AI. Do not remove the licensing requirement.
 
 ## 12. Tests & manual verification done
 
-Automated (`npm test`, 32 tests): future-spoiler gates (EN/ES), vague
+Automated (`npm test`, 35 tests): future-spoiler gates (EN/ES), vague
 “about to happen” gate, context/progress gate, page-only gate, digest acceptance,
 output redaction, future-tease redaction with observation fallback, identification
 removal, malformed model output, labelled-prose parsing, future follow-up
@@ -508,38 +529,36 @@ Priority order:
 3. Push the pending local commits (unified Watcher, UI simplification, README/app
    links, bundled audio) with GitHub Desktop so Pages serves the latest frontend;
    the Worker is already live with the compact translation prompt and reuse logic.
-4. Evaluate model quality. Llama 3.2 11B is economical but occasionally
-   hallucinates expressions/characters and makes grammar errors. If quality is
-   insufficient, A/B test `@cf/meta/llama-4-scout-17b-16e-instruct` or
-   `@cf/mistralai/mistral-small-3.1-24b-instruct` by changing `VISION_MODEL` and
-   redeploying; re-check JSON behaviour and neuron cost. Keep the spoiler gates.
+4. Model routing is live (Scout for images, Mistral for text). Keep the payload
+   adapter intact: Scout/Mistral need content parts. If quality disappoints on
+   real pages, revisit the benchmark before adding a provider.
 5. Tune preset gains now that real tracks exist, and check the mix under dialogue
    (a voice-over page) before calling the soundscape done.
 6. If perceived speed is still a problem, prototype streaming with a tolerant
    incremental JSON parser behind a flag; do not replace the reliable structured
    path without measuring completion quality.
 7. Consider `README` screenshots once the final visual pass is done.
-8. Consider persisting the current Watcher page across reloads (image id) and an
-   export/import for reading sessions (JSON) — not requested yet.
+8. Persist the page/digest across reloads (P3 in `docs/WATCHER_V2.md`), then
+   conversation history with automatic titles.
 9. Consider Cloudflare’s rate-limiting binding or a Durable Object/KV counter for
    globally accurate limits if usage grows; current limiter is per isolate.
 
 ## 14. Known limitations (honest list)
 
-- **Model quality:** Llama 3.2 11B is cheap and fast enough, but it ignores JSON
-  schemas, sometimes invents expressions not visible in the page, merges bubbles
-  and produces occasional grammar errors. Ask therefore uses labelled blocks, and
-  translation has a text-only JSON repair pass. The UI labels uncertain
-  identifications, but human-quality OCR is not guaranteed.
+- **Model quality:** Scout reads pages well for a 17B model but OCR on curved,
+  glossy photos still fails sometimes (merged bubbles, invented words); Mistral
+  writes the most natural Spanish. Ask uses labelled blocks, translation has a
+  text-only JSON repair pass and a Mistral polish pass. Human-quality OCR is not
+  guaranteed.
 - Vision cost estimate uses a fixed image-token fallback; the live model reports
   actual usage, which the Worker prefers. Usage remains a local estimate in the
   dashboard.
 - Worker rate limits are in-memory per isolate; not a global quota.
 - The Worker has no database by design, so it cannot deduplicate images or store
   server-side translations. Reuse is client-side (IndexedDB).
-- Llama 3.2 11B inference takes ~12–15 s per page; vision tokens are fixed
-  regardless of image resolution. Streaming is not enabled because a structured
-  translation only becomes useful when the JSON is complete.
+- Scout inference takes ~6–9 s per page warm and 15–20 s cold; the translation
+  polish adds ~1 s. Streaming is not enabled because a structured translation only
+  becomes useful when the JSON is complete.
 - The first Ask after a translation sends the image once **only when the question
   needs visual evidence**; text questions reuse the translation. Visual follow-ups
   use a page digest. This heuristic is not perfect; a text question that actually
@@ -554,7 +573,8 @@ Priority order:
 - Spoiler leak detection is regex-based and deliberately conservative; it may
   occasionally redact a benign sentence. A redacted answer falls back to visible
   observations when possible.
-- No audio bundled; 18 “missing” slots until files are assigned/added.
+- All 18 audio slots are bundled; a slot only falls back to Demo if its file is
+  missing or fails to load.
 - Ambience backgrounds are original vector/WebP illustrations, not photographic
   art; they are intentionally abstract and character-free.
 - PWA offline covers the shell, not AI requests or uncached audio.
@@ -619,3 +639,4 @@ Commits are local. Suggested grouping for future work:
 
 Always run `npm run typecheck`, `npm test` and `npm run build` before committing
 changes that touch runtime code. Do not push.
+

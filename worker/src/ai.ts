@@ -1,4 +1,9 @@
-import { IMAGE_TOKEN_ESTIMATE, MODEL_PRICING, estimateNeurons, estimateTokens } from '../../shared/pricing'
+import {
+  IMAGE_TOKEN_ESTIMATE,
+  VISION_MODEL,
+  estimateNeurons,
+  estimateTokens,
+} from '../../shared/pricing'
 import { HttpError, type Env } from './http'
 
 export interface VisionRunInput {
@@ -7,6 +12,8 @@ export interface VisionRunInput {
   image?: string
   maxTokens: number
   temperature?: number
+  /** Overrides the model for this call (text vs vision routing). */
+  model?: string
 }
 
 export interface VisionRunResult {
@@ -20,22 +27,44 @@ export interface VisionRunResult {
 }
 
 /**
- * Single place where inference happens. The model is configurable through the
- * VISION_MODEL var so we can migrate without touching the UI or the policies.
+ * Single place where inference happens. Models are configurable through the
+ * VISION_MODEL / TEXT_MODEL vars so we can migrate without touching the UI or
+ * the policies.
+ *
+ * Image payloads are NOT portable: Llama 3.2 Vision takes a top-level `image`
+ * field, while Scout and Mistral silently ignore it and answer without seeing
+ * the page. Those two need OpenAI-style content parts, so the payload is built
+ * per model family.
  */
+const TOP_LEVEL_IMAGE_MODEL = /llama-3\.2.*vision|llava/i
+
 export async function runVision(env: Env, input: VisionRunInput): Promise<VisionRunResult> {
-  const model = env.VISION_MODEL ?? MODEL_PRICING.id
+  const model = input.model ?? env.VISION_MODEL ?? VISION_MODEL
   const messages: Array<{ role: 'system' | 'user'; content: string }> = [
     { role: 'system', content: input.system },
     { role: 'user', content: input.user },
   ]
 
   const basePayload: Record<string, unknown> = {
-    messages,
     max_tokens: input.maxTokens,
     temperature: input.temperature ?? 0.2,
   }
-  if (input.image) basePayload.image = input.image
+
+  if (input.image && !TOP_LEVEL_IMAGE_MODEL.test(model)) {
+    basePayload.messages = [
+      { role: 'system', content: input.system },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: input.user },
+          { type: 'image_url', image_url: { url: input.image } },
+        ],
+      },
+    ]
+  } else {
+    basePayload.messages = messages
+    if (input.image) basePayload.image = input.image
+  }
 
   let response: unknown
   const inferenceStarted = Date.now()
@@ -71,7 +100,7 @@ export async function runVision(env: Env, input: VisionRunInput): Promise<Vision
     text,
     promptTokens,
     completionTokens,
-    neurons: estimateNeurons(promptTokens, completionTokens),
+    neurons: estimateNeurons(promptTokens, completionTokens, model),
     estimated,
     inferenceMs,
   }

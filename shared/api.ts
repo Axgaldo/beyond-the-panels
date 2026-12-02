@@ -69,6 +69,7 @@ export interface HealthResponseBody {
   ok: true
   service: string
   model: string
+  textModel: string
   freeNeuronsPerDay: number
   acceptImages: string[]
   limits: { maxImageBytes: number; maxQuestionChars: number }
@@ -82,4 +83,5 @@ export const API_ROUTES = {
   health: '/v1/health',
   translate: '/v1/translate',
   ask: '/v1/ask',
+  warmup: '/v1/warmup',
 } as const

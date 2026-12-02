@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { ImagePlus, RefreshCcw, ShieldAlert } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import type { SpoilerGate } from '@shared/types'
@@ -45,10 +44,11 @@ export function GateCard({
           <p className="mt-1 text-[12px] leading-relaxed text-amber-100/70">{t(copy.body)}</p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {gate.requiredAction === 'confirm-progress' && (
-              <Link to="/reading" className="btn btn-primary btn-sm">
+            {gate.requiredAction === 'confirm-progress' && onRephrase && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={onRephrase}>
+                <RefreshCcw size={12} />
                 {t('ask.confirmProgressAction')}
-              </Link>
+              </button>
             )}
             {gate.requiredAction === 'provide-image' && onAttach && (
               <button type="button" className="btn btn-primary btn-sm" onClick={onAttach}>
@@ -62,9 +62,6 @@ export function GateCard({
                 {t('ask.rephraseAction')}
               </button>
             )}
-            <Link to="/reading" className="btn btn-ghost btn-sm">
-              {t('ask.openSession')}
-            </Link>
           </div>
         </div>
       </div>

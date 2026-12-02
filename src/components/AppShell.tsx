@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { AudioLines, BookOpenText, Eye, House, Settings2 } from 'lucide-react'
+import { AudioLines, Eye, House, Settings2 } from 'lucide-react'
 import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from './Sigil'
 import { LanguageToggle } from './LanguageToggle'
@@ -43,15 +43,6 @@ const NAV_ITEMS: NavItem[] = [
     mobile: true,
     desktop: true,
   },
-  {
-    to: '/reading',
-    labelKey: 'nav.reading',
-    shortKey: 'nav.short.reading',
-    icon: BookOpenText,
-    match: (path) => path.startsWith('/reading'),
-    mobile: true,
-    desktop: true,
-  },
 ]
 
 function useSectionLabel(): MessageKey {
@@ -59,7 +50,6 @@ function useSectionLabel(): MessageKey {
   if (pathname === '/') return 'nav.home'
   if (pathname.startsWith('/sound')) return 'nav.sound'
   if (pathname.startsWith('/watcher')) return 'nav.watcher'
-  if (pathname.startsWith('/reading')) return 'nav.reading'
   if (pathname.startsWith('/usage')) return 'nav.usage'
   if (pathname.startsWith('/settings')) return 'nav.settings'
   return 'nav.home'

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
   BookOpenText,
@@ -26,12 +26,12 @@ import {
 import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from '@/components/Sigil'
 import { Modal } from '@/components/Modal'
-import { ReadingContextBar, SpoilerShieldChip } from '@/watcher/components/ReadingContextBar'
+import { SpoilerShieldChip } from '@/watcher/components/ReadingContextBar'
 import { TranslationView } from '@/watcher/components/TranslationView'
 import { AskMessageView } from '@/watcher/components/AskMessage'
 import type { ChatMessage } from '@/watcher/chatTypes'
 import { loadChat, saveChat } from '@/watcher/chatStorage'
-import { askWatcher, translatePage, WatcherApiError } from '@/watcher/api'
+import { askWatcher, translatePage, warmUpWatcher, WatcherApiError } from '@/watcher/api'
 import { watcherErrorCode, watcherErrorKey } from '@/watcher/errors'
 import { getCachedTranslation, putCachedTranslation } from '@/watcher/translationCache'
 import { prepareImage, savePageImage } from '@/watcher/image'
@@ -81,7 +81,7 @@ function summarizeTranslation(result: TranslationResult): string {
  * composition need a fresh visual analysis.
  */
 function questionNeedsVision(question: string): boolean {
-  return /\b(?:who|character|face|expression|costume|wear|wearing|look|looks|object|symbol|colour|color|panel|art|draw|background|pose|action|image|picture|scene|show|shows|visible|what\s+is\s+this|what'?s\s+this)\b|qui[eé]n|personaje|cara|expresi[oó]n|lleva|traje|aspecto|objeto|s[ií]mbolo|color|vi[nñ]eta|dibujo|fondo|pose|acci[oó]n|imagen|escena|muestra|visible|qu[eé]\s+es\s+esto/i.test(
+  return /\b(?:who|character|face|expression|costume|wear|wearing|look|looks|object|symbol|colour|color|panel|art|draw|background|pose|action|image|picture|scene|show|shows|visible|what\s+is\s+this|what'?s\s+this)\b|qui[eÃ©]n|personaje|cara|expresi[oÃ³]n|lleva|traje|aspecto|objeto|s[iÃ­]mbolo|color|vi[nÃ±]eta|dibujo|fondo|pose|acci[oÃ³]n|imagen|escena|muestra|visible|qu[eÃ©]\s+es\s+esto/i.test(
     question,
   )
 }
@@ -138,6 +138,11 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   }, [initialMode])
 
   useEffect(() => {
+    // Pay the model cold start while the reader is choosing a page.
+    warmUpWatcher()
+  }, [])
+
+  useEffect(() => {
     if (!activeSessionId) ensureSession(defaultReveal, t('reading.unnamed'))
   }, [activeSessionId, ensureSession, defaultReveal, t])
 
@@ -163,9 +168,11 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   }, [messages.length, thinking])
 
   const activePage = pages.find((page) => page.key === activeKey) ?? pages[0]
-  const visibleMessages = activePage
-    ? messages.filter((message) => message.imageId === activePage.imageId)
-    : []
+  // Messages without a page belong to the whole conversation, so they stay
+  // visible whichever page is attached.
+  const visibleMessages = messages.filter(
+    (message) => !message.imageId || message.imageId === activePage?.imageId,
+  )
 
   const addFiles = async (files: FileList | File[]) => {
     const list = Array.from(files).filter((file) => file.type.startsWith('image/'))
@@ -252,7 +259,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
         session: { ...current, confirmed: {}, facts: [] },
       })
       await putCachedTranslation({
-        imageId: page.imageId,
+        imageId: page?.imageId,
         language: targetLanguage,
         glossaryKey: sessionGlossaryHash(current),
         result: response.result,
@@ -304,17 +311,17 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   }
 
   const send = async (override?: string) => {
-    if (thinking || !activePage) return
+    if (thinking) return
     const question = (override ?? input).trim()
     if (!question) return
 
     const current =
       session ?? ensureSession(defaultReveal, t('reading.unnamed'))
     const page = activePage
-    const pageMessages = messages.filter((message) => message.imageId === page.imageId)
-    const needsVision = !page.result || questionNeedsVision(question)
-    const includeImage = needsVision && !lastSentImageRef.current.has(page.imageId)
-    const digest = digestsRef.current[page.key]
+    const pageMessages = visibleMessages
+    const needsVision = Boolean(page) && (!page.result || questionNeedsVision(question))
+    const includeImage = Boolean(page) && needsVision && !lastSentImageRef.current.has(page.imageId)
+    const digest = page ? digestsRef.current[page.key] : undefined
     const requestTranslation =
       includeImage && translationText
         ? translationText
@@ -335,8 +342,8 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
       role: 'user',
       text: question,
       createdAt: Date.now(),
-      imageId: page.imageId,
-      translation: includeImage ? page.result : undefined,
+      imageId: page?.imageId,
+      translation: includeImage ? page?.result : undefined,
     }
     setInput('')
     appendMessage(userMessage, current.id)
@@ -349,7 +356,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           role: 'watcher',
           text: '',
           createdAt: Date.now(),
-          imageId: page.imageId,
+          imageId: page?.imageId,
           gate: localGate,
         },
         current.id,
@@ -366,7 +373,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
 
       const response = await askWatcher({
         question,
-        image: includeImage ? page.dataUrl : undefined,
+        image: includeImage && page ? page.dataUrl : undefined,
         translationSummary: requestTranslation,
         pageDigest: includeImage ? undefined : digest,
         session: current,
@@ -375,7 +382,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
 
       if (response.usage.neurons > 0) recordUsage(response.usage)
       if (includeImage && response.gate.decision === 'answer') {
-        lastSentImageRef.current.add(page.imageId)
+        if (page) lastSentImageRef.current.add(page.imageId)
       }
 
       appendMessage(
@@ -384,7 +391,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           role: 'watcher',
           text: response.answer.answer,
           createdAt: Date.now(),
-          imageId: page.imageId,
+          imageId: page?.imageId,
           answer: response.answer,
           gate: response.gate,
           neurons: response.usage.neurons,
@@ -394,7 +401,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
 
       if (response.gate.decision === 'answer' && response.answer.answer) {
         const nextDigest = digestFromAnswer(response.answer, translationText)
-        if (nextDigest) digestsRef.current[page.key] = nextDigest
+        if (nextDigest && page) digestsRef.current[page.key] = nextDigest
       }
       console.info('[watcher] ask timing', {
         ...response.meta.timings,
@@ -409,7 +416,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           role: 'watcher',
           text: t(watcherErrorKey(error)),
           createdAt: Date.now(),
-          imageId: page.imageId,
+          imageId: page?.imageId,
           error: true,
           errorCode: error instanceof WatcherApiError ? error.code : undefined,
         },
@@ -456,7 +463,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
 
       {session && (
         <div className="mb-3">
-          <ReadingContextBar session={session} />
+          <p className="text-[10px] text-mist/40">{t('watcher.contextHint')}</p>
         </div>
       )}
 
@@ -484,6 +491,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
       />
 
       {!activePage ? (
+        <>
         <div
           onDragOver={(event) => {
             event.preventDefault()
@@ -518,6 +526,65 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           </div>
           <p className="mt-4 text-[10px] text-mist/35">{t('watcher.localOnly')}</p>
         </div>
+        <div className="panel mt-3 flex flex-col p-3">
+          <div className="flex max-h-[46vh] flex-col gap-3 overflow-y-auto">
+            {visibleMessages.map((message) => (
+              <AskMessageView
+                key={message.id}
+                message={message}
+                onSuggestion={suggestion}
+                onAttach={() => galleryRef.current?.click()}
+                onRephrase={focusComposer}
+              />
+            ))}
+            {thinking && (
+              <div className="flex items-center gap-2 text-[11px] text-mist/55">
+                <Loader2 size={13} className="animate-spin text-magenta" />
+                {t('ask.thinking')}
+              </div>
+            )}
+            <div ref={pageEndRef} />
+          </div>
+          <div className="mt-3 border-t border-line/50 pt-2.5">
+            <div className="flex items-end gap-1.5">
+              <button
+                type="button"
+                className="icon-btn mb-0.5 h-8 w-8 shrink-0"
+                onClick={() => galleryRef.current?.click()}
+                aria-label={t('ask.attach')}
+              >
+                <Paperclip size={15} />
+              </button>
+              <textarea
+                ref={composerRef}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+                    void send()
+                  }
+                }}
+                rows={1}
+                maxLength={1200}
+                placeholder={t('watcher.askPlaceholder')}
+                className="field max-h-28 min-h-[38px] flex-1 resize-none !rounded-xl !py-2 text-[12px]"
+                aria-label={t('watcher.askPlaceholder')}
+              />
+              <button
+                type="button"
+                className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-magenta text-ink disabled:opacity-35"
+                onClick={() => void send()}
+                disabled={thinking || !input.trim()}
+                aria-label={t('ask.send')}
+              >
+                {thinking ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={16} />}
+              </button>
+            </div>
+            <p className="mt-2 text-[9.5px] leading-relaxed text-mist/40">{t('watcher.generalHint')}</p>
+          </div>
+        </div>
+        </>
       ) : (
         <div className="mt-3 grid gap-3 lg:grid-cols-[360px_minmax(0,1fr)]">
           <aside className="panel self-start p-2.5">
@@ -849,3 +916,4 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     </div>
   )
 }
+

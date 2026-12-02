@@ -10,7 +10,8 @@
     "binding": "AI"
   },
   "vars": {
-    "VISION_MODEL": "@cf/meta/llama-3.2-11b-vision-instruct",
+    "VISION_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "TEXT_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct",
     "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://axgaldo.github.io",
     "ALLOW_GITHUB_PAGES": "false",
     "MAX_REQUESTS_PER_DAY_PER_IP": "120"

@@ -6,6 +6,7 @@
 export interface Env {
   AI: Ai
   VISION_MODEL?: string
+  TEXT_MODEL?: string
   ALLOWED_ORIGINS?: string
   ALLOW_GITHUB_PAGES?: string
   MAX_REQUESTS_PER_DAY_PER_IP?: string

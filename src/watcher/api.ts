@@ -109,3 +109,20 @@ export async function askWatcher(body: AskRequestBody): Promise<AskResponseBody>
 export async function checkHealth(): Promise<HealthResponseBody> {
   return requestJson<HealthResponseBody>(API_ROUTES.health, { method: 'GET' })
 }
+
+/**
+ * Fire-and-forget warm-up. Workers AI pays a cold-start cost on the first
+ * inference; sending a tiny request when the Watcher mounts moves that cost off
+ * the reader's first real question. Failures are ignored on purpose.
+ */
+export function warmUpWatcher(): void {
+  if (typeof fetch === 'undefined') return
+  const base = getBackendUrl()
+  if (!base) return
+  void fetch(`${base}${API_ROUTES.warmup}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+    keepalive: true,
+  }).catch(() => undefined)
+}

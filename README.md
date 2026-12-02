@@ -80,7 +80,7 @@ reading. It:
 - React 19 + TypeScript + Vite 8, Tailwind CSS 4
 - Zustand, Dexie (IndexedDB), React Router (hash routing for GitHub Pages)
 - `vite-plugin-pwa` (Workbox) for an installable app shell
-- Cloudflare Workers + Workers AI (`@cf/meta/llama-3.2-11b-vision-instruct`)
+- Cloudflare Workers + Workers AI: Llama 4 Scout (vision) and Mistral Small 3.1 (text)
 - No database, no Firebase, no paid infrastructure required
 
 ## Local development

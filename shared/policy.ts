@@ -85,6 +85,24 @@ export function sanitizeUserText(input: string, maxChars: number = APP_LIMITS.ma
     .slice(0, maxChars)
 }
 
+const PAGE_REFERENCE_PATTERNS: RegExp[] = [
+  /\bthis\s+(?:page|panel|bubble|caption|image|photo|scene|frame|comic)\b/i,
+  /\bthe\s+(?:page|panel|image|photo)\s+(?:above|attached|here|below)\b/i,
+  /\b(?:in|on)\s+this\s+(?:page|panel|image|photo)\b/i,
+  /\bwhat\s+does\s+(?:it|this|that)\s+say\b/i,
+  /\bwho\s+is\s+(?:this|that)\b/i,
+  /\b(?:traduce|traducir|transcribe|transcribir)\b/i,
+  /\b(?:esta|este)\s+(?:p[aá]gina|vi[nñ]eta|imagen|foto|bocadillo|globo|escena|c[oó]mic)\b/i,
+  /\b(?:la|el)\s+(?:p[aá]gina|imagen|foto|vi[nñ]eta)\s+(?:de\s+arriba|adjunta|que\s+se\s+ve)\b/i,
+  /\bqu[eé]\s+dice\s+(?:aqu[ií]|esto|esta)\b/i,
+  /\baqu[ií]\s+(?:dice|pone|sale|aparece)\b/i,
+  /\bqui[eé]n\s+es\s+(?:este|esta|ese|esa)\b/i,
+]
+
+export function asksAboutThisPage(question: string): boolean {
+  return PAGE_REFERENCE_PATTERNS.some((pattern) => pattern.test(question))
+}
+
 export function hasConfirmedProgress(session: ReadingSession): boolean {
   return Boolean(
     session.confirmed.at &&
@@ -124,7 +142,7 @@ export function evaluateAskGate(input: {
     return { decision: 'clarify', reason: 'empty-question', code: 'ask-empty', requiredAction: 'rephrase' }
   }
 
-  if (!input.hasImage && !input.hasTranslation && !input.hasEstablishedPage) {
+  if (!input.hasImage && !input.hasTranslation && !input.hasEstablishedPage && asksAboutThisPage(question)) {
     return {
       decision: 'clarify',
       reason: 'needs-image',

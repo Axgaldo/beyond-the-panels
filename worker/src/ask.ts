@@ -1,4 +1,4 @@
-import type { AskRequestBody, AskResponseBody } from '../../shared/api'
+﻿import type { AskRequestBody, AskResponseBody } from '../../shared/api'
 import {
   evaluateAskGate,
   guardWatcherAnswer,
@@ -8,6 +8,7 @@ import {
   sanitizeUserText,
 } from '../../shared/policy'
 import { APP_LIMITS, type WatcherAnswer } from '../../shared/types'
+import { TEXT_MODEL, VISION_MODEL } from '../../shared/pricing'
 import { extractJson, runVision } from './ai'
 import { HttpError, type Env } from './http'
 import { validateImage } from './images'
@@ -25,6 +26,9 @@ export async function handleAsk(
 
   const session = sanitizeSession(body.session)
   const image = body.image ? validateImage(body.image) : undefined
+  // Image turns use the vision model; text-only turns (digest, general
+  // questions) use the faster text model. Both are Workers AI bindings.
+  const model = image ? (env.VISION_MODEL ?? VISION_MODEL) : (env.TEXT_MODEL ?? TEXT_MODEL)
   const translationSummary = body.translationSummary
     ? sanitizeUserText(body.translationSummary, 3500)
     : undefined
@@ -51,7 +55,7 @@ export async function handleAsk(
       },
       gate,
       usage: {
-        model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+        model,
         promptTokens: 0,
         completionTokens: 0,
         neurons: 0,
@@ -59,7 +63,7 @@ export async function handleAsk(
         estimated: true,
       },
       meta: {
-        model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+        model,
         usedImage: false,
         usedTranslation: Boolean(translationSummary),
         timings: { serverMs: 0, inferenceMs: 0 },
@@ -85,6 +89,7 @@ export async function handleAsk(
       hasImage: Boolean(image),
     }),
     image: image?.dataUrl,
+    model,
     maxTokens: 750,
     temperature: 0.25,
   })
@@ -97,12 +102,19 @@ export async function handleAsk(
 
   const guarded = guardWatcherAnswer(parsed, { session, question })
 
+  // Without an image or a page digest there is nothing to observe: models tend
+  // to invent "this is X" identifications for general questions. Drop them.
+  if (!image && !pageDigest) {
+    guarded.answer.observations = []
+    guarded.answer.identifications = []
+  }
+
   return {
     ok: true,
     answer: sanitizeWatcherAnswer(guarded.answer),
     gate: guarded.gate,
     usage: {
-      model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+      model,
       promptTokens: run.promptTokens,
       completionTokens: run.completionTokens,
       neurons: run.neurons,
@@ -110,7 +122,7 @@ export async function handleAsk(
       estimated: run.estimated,
     },
     meta: {
-      model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+      model,
       usedImage: Boolean(image),
       usedTranslation: Boolean(translationSummary),
       timings: { serverMs: Date.now() - started, inferenceMs: run.inferenceMs },
@@ -127,3 +139,5 @@ function sanitizeWatcherAnswer(answer: WatcherAnswer): WatcherAnswer {
     suggestedQuestions: (answer.suggestedQuestions ?? []).slice(0, 3),
   }
 }
+
+

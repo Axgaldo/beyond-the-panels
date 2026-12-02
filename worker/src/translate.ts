@@ -1,13 +1,14 @@
 import type { TranslateRequestBody, TranslateResponseBody } from '../../shared/api'
 import { mergeCharacters, mergeGlossary, normalizeTerm, sanitizeSession, sanitizeUserText } from '../../shared/policy'
 import {
+  LANGUAGE_NAMES,
   TRANSLATION_LANGUAGES,
   type BubbleKind,
   type GlossaryEntry,
   type TranslationLanguage,
   type TranslationResult,
 } from '../../shared/types'
-import { estimateNeurons } from '../../shared/pricing'
+import { estimateNeurons, TEXT_MODEL, VISION_MODEL } from '../../shared/pricing'
 import { HttpError, type Env } from './http'
 import { extractJson, runVision } from './ai'
 import { validateImage, type ValidatedImage } from './images'
@@ -34,6 +35,7 @@ export async function handleTranslate(
   }
 
   const image = validateImage(body.image)
+  const model = env.VISION_MODEL ?? VISION_MODEL
   const session = sanitizeSession(body.session)
   const glossary = mergeGlossary(session.glossary, [])
   const pageHint =
@@ -51,6 +53,7 @@ export async function handleTranslate(
     system: TRANSLATION_SYSTEM,
     user: userPrompt,
     image: image.dataUrl,
+    model,
     maxTokens: 1500,
     temperature: 0.1,
   })
@@ -71,6 +74,7 @@ export async function handleTranslate(
         system:
           'You convert a comic-page transcription into JSON. Return exactly one JSON object, no markdown and no prose. Shape: {"sourceLanguage":"","readingDirection":"ltr","bubbles":[{"order":1,"kind":"speech","speaker":"","original":"","translation":""}],"terminology":[{"source":"","target":"","kind":"term"}],"characters":[],"confidence":"medium","notes":""}. Copy the evidence faithfully; do not invent text or translations.',
         user: `Convert this transcription to the required JSON:\n\n${run.text.slice(0, 7000)}`,
+        model: env.TEXT_MODEL ?? TEXT_MODEL,
         maxTokens: 1500,
         temperature: 0.1,
       })
@@ -89,20 +93,28 @@ export async function handleTranslate(
     throw new HttpError(502, 'invalid_ai_output', 'The Watcher could not read this page clearly. Try a sharper photo.')
   }
 
+  // Second pass, text only: the vision model reads the lettering; the text
+  // model rewrites the target language so it sounds native instead of literal.
+  const polished = await polishTranslations(env, result, targetLanguage)
+  if (polished.result) result = polished.result
+  promptTokens += polished.promptTokens
+  completionTokens += polished.completionTokens
+  inferenceMs += polished.inferenceMs
+
   return {
     response: {
       ok: true,
       result,
       usage: {
-        model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+        model,
         promptTokens,
         completionTokens,
-        neurons: estimateNeurons(promptTokens, completionTokens),
+        neurons: estimateNeurons(promptTokens, completionTokens, model),
         pricingVersion: '2026-12',
         estimated,
       },
       meta: {
-        model: env.VISION_MODEL ?? '@cf/meta/llama-3.2-11b-vision-instruct',
+        model,
         policy: 'translation-only',
         imageBytes: image.bytes,
         timings: { serverMs: Date.now() - started, inferenceMs },
@@ -210,4 +222,72 @@ function isPlausibleCharacter(name: string, bubbleTexts: ReadonlySet<string>): b
   if (clean.split(/\s+/).length > 4) return false
   if (bubbleTexts.has(normalizeTerm(clean))) return false
   return true
+}
+
+interface PolishOutcome {
+  result: TranslationResult | null
+  promptTokens: number
+  completionTokens: number
+  inferenceMs: number
+}
+
+/**
+ * The vision model reads the page; this cheap text pass makes the target
+ * language sound native. Failures fall back to the draft silently.
+ */
+async function polishTranslations(
+  env: Env,
+  result: TranslationResult,
+  targetLanguage: TranslationLanguage,
+): Promise<PolishOutcome> {
+  const none: PolishOutcome = { result: null, promptTokens: 0, completionTokens: 0, inferenceMs: 0 }
+  if (result.bubbles.length === 0) return none
+
+  const language = LANGUAGE_NAMES[targetLanguage] ?? targetLanguage
+  const items = result.bubbles.map((bubble) => ({ i: bubble.order, t: bubble.translation, k: bubble.kind }))
+
+  try {
+    const run = await runVision(env, {
+      model: env.TEXT_MODEL ?? TEXT_MODEL,
+      system: `You are a copy editor for comic translations into ${language}. Rewrite each translation so it reads naturally to a native reader: fix calques, literal idioms and unnatural word order, but keep the meaning, the tone, the names and the level of formality identical. If k is "sound", keep t exactly as it is: onomatopoeia is not translated. Do not add or remove information. Keep the same number of items and the same ids. Return JSON only: {"items":[{"i":1,"t":"..."}]}.`,
+      user: JSON.stringify(items),
+      maxTokens: 1200,
+      temperature: 0.2,
+    })
+
+    const parsed = extractJson(run.text)
+    const list =
+      parsed && typeof parsed === 'object' ? (parsed as { items?: unknown }).items : undefined
+    const replacements = new Map<number, string>()
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        if (!entry || typeof entry !== 'object') continue
+        const record = entry as { i?: unknown; t?: unknown }
+        if (typeof record.i !== 'number' || typeof record.t !== 'string') continue
+        const text = sanitizeUserText(record.t, 600)
+        if (text) replacements.set(record.i, text)
+      }
+    }
+
+    const usage = {
+      promptTokens: run.promptTokens,
+      completionTokens: run.completionTokens,
+      inferenceMs: run.inferenceMs,
+    }
+    if (replacements.size === 0) return { ...none, ...usage }
+
+    return {
+      result: {
+        ...result,
+        bubbles: result.bubbles.map((bubble) =>
+          replacements.has(bubble.order)
+            ? { ...bubble, translation: replacements.get(bubble.order) as string }
+            : bubble,
+        ),
+      },
+      ...usage,
+    }
+  } catch {
+    return none
+  }
 }
