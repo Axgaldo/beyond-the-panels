@@ -86,23 +86,23 @@ future still gated. Record it in `AGENTS.md` if approved.
 
 ## 6. Model and latency
 
-Candidates on Workers AI (2026-12-02):
+**Measured (2026-12-02):** see [`MODEL_BENCHMARK.md`](MODEL_BENCHMARK.md). Summary:
+Scout sees pages best (OCR + identification) at ~2k image tokens; Mistral has the
+most natural Spanish and is the fastest at text; Llama 3.2 11B uses 6.7k image
+tokens and produces calques.
 
-| Model | Vision | Input $/M | Output $/M | Notes |
-| --- | --- | --- | --- | --- |
-| `@cf/meta/llama-3.2-11b-vision-instruct` (current) | yes | — | — | weak Spanish, 12–15 s, echoes labels |
-| `@cf/meta/llama-4-scout-17b-16e-instruct` | yes | 0.27 | 0.85 | 131k context, MoE, better multilingual |
-| `@cf/mistralai/mistral-small-3.1-24b-instruct` | yes | 0.351 | 0.555 | strongest multilingual of the three |
+**Decision: route by input.**
 
-Protocol before switching (do not switch blind):
+| Turn | Model |
+| --- | --- |
+| With an image (translation draft, digest, visual question) | `@cf/meta/llama-4-scout-17b-16e-instruct` |
+| Text-only chat | `@cf/mistralai/mistral-small-3.1-24b-instruct` |
+| Optional polish of the Spanish translation | Mistral, text-only |
 
-1. Same page, same prompt, three models, measured latency and tokens.
-2. Check Spanish quality on the failing case ("I was eight" → "tenía ocho años"),
-   label adherence, and the labelled-block shape.
-3. Check the image payload shape for the new model; Llama 3.2 uses top-level
-   `image`, newer models may need content parts. Keep `runVision` as the single
-   adapter.
-4. Only then set `VISION_MODEL` in `wrangler.jsonc` and deploy.
+Critical: Scout and Mistral **ignore the top-level `image` field** and answer
+anyway. `runVision` must use OpenAI-style content parts for them and keep the old
+payload for Llama 3.2 vision. A blind `VISION_MODEL` swap would ship confident
+hallucinations.
 
 Latency work independent of the model:
 
@@ -111,6 +111,9 @@ Latency work independent of the model:
 - Keep `max_tokens` around 500–750 for chat.
 - Show elapsed time in the thinking state ("analizando la página…").
 - Never send the image twice for the same page (see §4).
+
+If Cloudflare quality still disappoints on real sessions, the next lever is a
+direct provider (xAI or Mistral API) with a key in the Worker; not before.
 
 ## 7. Translation quality
 
@@ -145,9 +148,12 @@ reviews the Spanish for calques, without the image.
 | P4 | Context mode, gate/guard updates, tests | General knowledge with spoiler limits |
 | P5 | Watermark, polish | Visual identity |
 
-## 10. Decisions needed
+## 10. Decisions (owner, 2026-12-02)
 
-1. Approve the model A/B and the switch (cost and quality).
-2. Approve **Contexto** mode and the relaxed knowledge rule.
-3. Decide whether Reading stays as an advanced page or disappears into the
-   Watcher history.
+1. Reliability first: switching models is approved even at higher cost.
+2. **Contexto** is the default; the strict mode stays as an option.
+3. The Reading page is removed. An optional, collapsed panel for characters,
+   comics and locations can live next to the conversation picker later.
+4. Sound layout is deferred to the next iteration.
+
+Still open: whether to add the text-only Spanish polish pass after the Scout draft.

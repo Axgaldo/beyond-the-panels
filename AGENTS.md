@@ -76,8 +76,12 @@ UI assets are used.
 - **Pending Watcher v2 (2026-12-02):** `docs/WATCHER_V2.md` diagnoses the model,
   prompt and session problems reported by the owner (label echo, no general
   knowledge, photo-mandatory flow, chat tied to a page, slow first answer). The
-  label-echo bug and the image lightbox are fixed; the model switch, conversations
-  and knowledge scope need the owner's decisions.
+  label-echo bug and the image lightbox are fixed. The owner approved: reliability
+  over cost, **Contexto** by default, and removing the Reading page. The model
+  benchmark is in `docs/MODEL_BENCHMARK.md`: route images to Llama 4 Scout and
+  text to Mistral Small 3.1. **Scout and Mistral ignore the top-level `image`
+  field**, so `runVision` must use content parts for them or it will ship
+  confident hallucinations.
 - Visual reference: `docs/reference/space-reference.jfif` is a mood board only;
   it is not loaded by the app and no Marvel artwork is used.
 - Git: `origin` is configured to `Axgaldo/beyond-the-panels`. Only local commits
@@ -178,6 +182,7 @@ scripts/generate-ambience-art.mjs  Rebuilds the original ambience WebP backgroun
 docs/MUSIC_PIPELINE.md         Music creation, licensing, variants and scaling plan
 docs/MUSIC_PROMPTS.md          Copy-paste Suno/Udio prompts for moods and ambience
 docs/WATCHER_V2.md             Chat-first redesign plan: model, memory, knowledge scope
+docs/MODEL_BENCHMARK.md        Workers AI comparison with the owner's own pages
 ```
 
 ## 6. Architecture notes
