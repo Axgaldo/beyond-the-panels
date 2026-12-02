@@ -245,6 +245,8 @@ export const es: Messages = {
   'watcher.noChats': 'Aún no hay conversaciones.',
   'watcher.untitled': 'Sin título',
   'watcher.deleteChat': 'Borrar conversación',
+  'watcher.rescan': 'Volver a mirar',
+  'watcher.rescanHint': 'La próxima pregunta sobre esta página volverá a enviar la imagen.',
   'watcher.cached': 'En caché',
   'watcher.samePage': 'La misma página, el mismo contexto.',
   'watcher.localOnly': 'Las páginas se quedan en este dispositivo.',

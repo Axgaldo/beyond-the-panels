@@ -243,6 +243,8 @@ export const en = {
   'watcher.noChats': 'No conversations yet.',
   'watcher.untitled': 'Untitled',
   'watcher.deleteChat': 'Delete conversation',
+  'watcher.rescan': 'Look again',
+  'watcher.rescanHint': 'The next question about this page will send the image again.',
   'watcher.cached': 'Cached',
   'watcher.samePage': 'Same page, same context.',
   'watcher.localOnly': 'Pages stay on this device.',

@@ -1,5 +1,7 @@
-import { getDb, type ConversationRecord } from '@/lib/db'
+import { getDb, type ConversationPageRecord, type ConversationRecord } from '@/lib/db'
 import type { ChatMessage } from './chatTypes'
+
+export type { ConversationPageRecord }
 
 export interface ConversationSummary {
   id: string
@@ -10,6 +12,8 @@ export interface ConversationSummary {
 
 export interface ConversationData extends ConversationSummary {
   messages: ChatMessage[]
+  pages: ConversationPageRecord[]
+  digests: Record<string, string>
 }
 
 function conversationId(): string {
@@ -52,7 +56,12 @@ export async function loadConversation(id: string): Promise<ConversationData | n
   try {
     const record = await db.conversations.get(id)
     if (!record) return null
-    return { ...summarize(record), messages: record.messages }
+    return {
+      ...summarize(record),
+      messages: record.messages,
+      pages: record.pages ?? [],
+      digests: record.digests ?? {},
+    }
   } catch {
     return null
   }
@@ -66,6 +75,7 @@ export async function saveConversation(id: string, messages: ChatMessage[]): Pro
     const now = Date.now()
     const title = existing?.title || titleFromMessages(messages)
     await db.conversations.put({
+      ...(existing ?? {}),
       id,
       title,
       messages,
@@ -74,6 +84,30 @@ export async function saveConversation(id: string, messages: ChatMessage[]): Pro
     })
   } catch {
     // The chat stays usable in memory.
+  }
+}
+
+/** Merge pages/digests without touching messages or title. */
+export async function updateConversation(
+  id: string,
+  patch: { pages?: ConversationPageRecord[]; digests?: Record<string, string> },
+): Promise<void> {
+  const db = getDb()
+  if (!db) return
+  try {
+    const existing = await db.conversations.get(id)
+    const now = Date.now()
+    await db.conversations.put({
+      id,
+      title: existing?.title ?? '',
+      messages: existing?.messages ?? [],
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: existing?.updatedAt ?? now,
+      pages: patch.pages ?? existing?.pages ?? [],
+      digests: patch.digests ?? existing?.digests ?? {},
+    })
+  } catch {
+    // Ignore: the attachment still works for this session.
   }
 }
 
@@ -95,14 +129,13 @@ export function createConversationId(): string {
  * Most recent conversation, or one built from the legacy per-session chat the
  * first time the new table is used. Returns null when there is nothing yet.
  */
-export async function ensureConversation(): Promise<{ id: string; messages: ChatMessage[] } | null> {
+export async function ensureConversation(): Promise<ConversationData | null> {
   const db = getDb()
   if (!db) return null
   try {
     const recent = await listConversations()
     if (recent.length > 0) {
-      const loaded = await loadConversation(recent[0].id)
-      return loaded ? { id: loaded.id, messages: loaded.messages } : null
+      return loadConversation(recent[0].id)
     }
 
     const legacy = (await db.chats.orderBy('updatedAt').reverse().toArray()).find(
@@ -112,14 +145,17 @@ export async function ensureConversation(): Promise<{ id: string; messages: Chat
 
     const id = conversationId()
     const now = Date.now()
-    await db.conversations.put({
+    const record: ConversationRecord = {
       id,
       title: titleFromMessages(legacy.messages),
       messages: legacy.messages,
       createdAt: legacy.updatedAt || now,
       updatedAt: legacy.updatedAt || now,
-    })
-    return { id, messages: legacy.messages }
+      pages: [],
+      digests: {},
+    }
+    await db.conversations.put(record)
+    return { ...summarize(record), messages: record.messages, pages: [], digests: {} }
   } catch {
     return null
   }

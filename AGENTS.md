@@ -354,7 +354,7 @@ tests over weakening the gate. Do not add a “disable spoiler protection” swi
 | `translations` | IndexedDB | translation-only cache records + estimate | Settings → clear cached translations |
 | `audioAssets` | IndexedDB | user-assigned local audio blobs | Settings → clear local audio |
 | `chats` | IndexedDB | legacy per-session chat history (migrated on first load) | Settings → erase all |
-| `conversations` | IndexedDB | auto-titled conversation history for the Watcher | Delete in the chat list / Settings |
+| `conversations` | IndexedDB | conversation history: messages, attached page ids and page digests | Delete in the chat list / Settings |
 
 - No images, prompts, chat or answers are stored on the server. The Worker logs
   only unhandled errors (without prompt/image content).
@@ -566,9 +566,11 @@ Priority order:
   needs visual evidence**; text questions reuse the translation. Visual follow-ups
   use a page digest. This heuristic is not perfect; a text question that actually
   needs a visual detail may get a translation-only answer.
-- The Watcher page/queue is not persisted across a full reload (translations remain
-  in IndexedDB and can be regenerated as cache hits). Chat and reading sessions are
-  persisted.
+- Pages and their digests are persisted per conversation (image blob in the
+  `images` table, page ids + digest in `conversations`), so a reload restores the
+  page, its translation and the context; the image is not re-sent just to rebuild
+  context. The visual heuristic is not perfect; if the digest lacks a detail the
+  model asks to see the page again.
 - Only one active page is analysed at a time; up to 8 pages can be queued and
   translated sequentially for glossary consistency.
 - Sound: all 18 slots are bundled; a slot drops to Demo only if its file is

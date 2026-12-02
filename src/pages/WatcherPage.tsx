@@ -9,6 +9,7 @@ import {
   MessagesSquare,
   Paperclip,
   Plus,
+  RefreshCcw,
   ScanText,
   Sparkles,
   Trash2,
@@ -38,12 +39,14 @@ import {
   listConversations,
   loadConversation,
   saveConversation,
+  updateConversation,
+  type ConversationPageRecord,
   type ConversationSummary,
 } from '@/watcher/conversations'
 import { askWatcher, translatePage, warmUpWatcher, WatcherApiError } from '@/watcher/api'
 import { watcherErrorCode, watcherErrorKey } from '@/watcher/errors'
 import { getCachedTranslation, putCachedTranslation } from '@/watcher/translationCache'
-import { prepareImage, savePageImage } from '@/watcher/image'
+import { blobToDataUrl, getPageImage, prepareImage, savePageImage } from '@/watcher/image'
 import { useActiveSession, useSessionStore, sessionGlossaryHash } from '@/store/sessions'
 import { usePrefsStore } from '@/store/prefs'
 import { useUsageStore } from '@/store/usage'
@@ -148,11 +151,81 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   const [historyOpen, setHistoryOpen] = useState(false)
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
+  const sendingRef = useRef(false)
   const [processingAll, setProcessingAll] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
 
   pagesRef.current = pages
+
+  const resetPages = () => {
+    for (const page of pagesRef.current) URL.revokeObjectURL(page.previewUrl)
+    pagesRef.current = []
+    setPages([])
+    setActiveKey(null)
+    digestsRef.current = {}
+    lastSentImageRef.current.clear()
+    setViewerOpen(false)
+  }
+
+  const currentConversationId = (): string => {
+    if (conversationId) return conversationId
+    const id = createConversationId()
+    setConversationId(id)
+    return id
+  }
+
+  const persistPages = (list: PageItem[]) => {
+    const records: ConversationPageRecord[] = list.map((page) => ({
+      imageId: page.imageId,
+      createdAt: Date.now(),
+    }))
+    void updateConversation(currentConversationId(), { pages: records })
+  }
+
+  /**
+   * Pages live in IndexedDB as blobs; the conversation only stores their ids.
+   * Restoring rebuilds the data URL (for re-sending) and the preview URL, and
+   * reuses the cached translation so a reload costs no tokens.
+   */
+  const restorePages = async (records: ConversationPageRecord[]): Promise<PageItem[]> => {
+    const items: PageItem[] = []
+    for (const record of records) {
+      const stored = await getPageImage(record.imageId)
+      if (!stored) continue
+      const [dataUrl, cached] = await Promise.all([
+        blobToDataUrl(stored.blob),
+        getCachedTranslation(record.imageId, targetLanguage),
+      ])
+      items.push({
+        key: `page-${record.imageId}`,
+        imageId: record.imageId,
+        dataUrl,
+        previewUrl: URL.createObjectURL(stored.blob),
+        status: cached ? 'done' : 'ready',
+        result: cached?.result,
+        usage: cached?.usage,
+        cached: Boolean(cached),
+      })
+    }
+    return items
+  }
+
+  const applyConversation = async (data: {
+    id: string
+    messages: ChatMessage[]
+    pages: ConversationPageRecord[]
+    digests: Record<string, string>
+  }) => {
+    resetPages()
+    setMessages(data.messages)
+    setConversationId(data.id)
+    digestsRef.current = { ...data.digests }
+    const restored = await restorePages(data.pages)
+    pagesRef.current = restored
+    setPages(restored)
+    setActiveKey(restored[0]?.key ?? null)
+  }
 
   useEffect(() => {
     setMode(initialMode)
@@ -172,8 +245,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     void ensureConversation().then(async (found) => {
       if (cancelled) return
       if (found) {
-        setConversationId(found.id)
-        setMessages(found.messages)
+        await applyConversation(found)
       } else {
         setConversationId(createConversationId())
       }
@@ -212,6 +284,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     if (list.length > remaining) notify(t('errors.imageTooMany'), 'error')
 
     let firstKey: string | null = null
+    const created: PageItem[] = []
     for (const file of list.slice(0, remaining)) {
       try {
         const prepareStarted = performance.now()
@@ -231,10 +304,14 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           status: 'ready',
         }
         firstKey ??= item.key
+        created.push(item)
         setPages((current) => [...current, item])
       } catch {
         notify(t('errors.imageRead'), 'error')
       }
+    }
+    if (created.length) {
+      persistPages([...pagesRef.current, ...created])
     }
     if (firstKey) {
       setActiveKey((current) => current ?? firstKey)
@@ -249,11 +326,30 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   const removePage = (key: string) => {
     const page = pages.find((item) => item.key === key)
     if (page) URL.revokeObjectURL(page.previewUrl)
-    setPages((current) => current.filter((item) => item.key !== key))
+    const remaining = pages.filter((item) => item.key !== key)
+    setPages(remaining)
+    if (page) {
+      const nextDigests = { ...digestsRef.current }
+      delete nextDigests[page.imageId]
+      digestsRef.current = nextDigests
+      void updateConversation(currentConversationId(), {
+        pages: remaining.map((item) => ({ imageId: item.imageId, createdAt: Date.now() })),
+        digests: nextDigests,
+      })
+    }
     if (activeKey === key) {
       const next = pages.find((item) => item.key !== key)
       setActiveKey(next?.key ?? null)
     }
+  }
+
+  const rescanPage = (page: PageItem) => {
+    lastSentImageRef.current.delete(page.imageId)
+    const nextDigests = { ...digestsRef.current }
+    delete nextDigests[page.imageId]
+    digestsRef.current = nextDigests
+    void updateConversation(currentConversationId(), { digests: nextDigests })
+    notify(t('watcher.rescanHint'))
   }
 
   const translateOne = async (key: string) => {
@@ -342,9 +438,10 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   }
 
   const send = async (override?: string) => {
-    if (thinking) return
+    if (thinking || sendingRef.current) return
     const question = (override ?? input).trim()
     if (!question) return
+    sendingRef.current = true
 
     const current =
       session ?? ensureSession(defaultReveal, t('reading.unnamed'))
@@ -352,7 +449,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     const pageMessages = visibleMessages
     const needsVision = Boolean(page) && (!page.result || questionNeedsVision(question))
     const includeImage = Boolean(page) && needsVision && !lastSentImageRef.current.has(page.imageId)
-    const digest = page ? digestsRef.current[page.key] : undefined
+    const digest = page ? digestsRef.current[page.imageId] : undefined
     const requestTranslation =
       includeImage && translationText
         ? translationText
@@ -392,6 +489,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
         },
       )
       setThinking(false)
+      sendingRef.current = false
       return
     }
 
@@ -430,7 +528,11 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
 
       if (response.gate.decision === 'answer' && response.answer.answer) {
         const nextDigest = digestFromAnswer(response.answer, translationText)
-        if (nextDigest && page) digestsRef.current[page.key] = nextDigest
+        if (nextDigest && page) {
+          const nextDigests = { ...digestsRef.current, [page.imageId]: nextDigest }
+          digestsRef.current = nextDigests
+          void updateConversation(currentConversationId(), { digests: nextDigests })
+        }
       }
       console.info('[watcher] ask timing', {
         ...response.meta.timings,
@@ -452,6 +554,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
       )
     } finally {
       setThinking(false)
+      sendingRef.current = false
     }
   }
 
@@ -462,16 +565,6 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   const suggestion = (text: string) => {
     setInput(text)
     focusComposer()
-  }
-
-  const resetPages = () => {
-    for (const page of pagesRef.current) URL.revokeObjectURL(page.previewUrl)
-    pagesRef.current = []
-    setPages([])
-    setActiveKey(null)
-    digestsRef.current = {}
-    lastSentImageRef.current.clear()
-    setViewerOpen(false)
   }
 
   const startConversation = () => {
@@ -486,9 +579,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     if (id === conversationId) return
     const data = await loadConversation(id)
     if (!data) return
-    resetPages()
-    setMessages(data.messages)
-    setConversationId(id)
+    await applyConversation(data)
   }
 
   const removeConversation = async (id: string) => {
@@ -499,9 +590,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     if (rest[0]) {
       const data = await loadConversation(rest[0].id)
       if (data) {
-        resetPages()
-        setMessages(data.messages)
-        setConversationId(data.id)
+        await applyConversation(data)
         return
       }
     }
@@ -738,6 +827,14 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => galleryRef.current?.click()}>
                 <Plus size={11} />
                 {t('watcher.addPage')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => rescanPage(activePage)}
+              >
+                <RefreshCcw size={11} />
+                {t('watcher.rescan')}
               </button>
               {pages.length > 1 && (
                 <button

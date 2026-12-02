@@ -144,7 +144,7 @@ reviews the Spanish for calques, without the image.
 | P0 (done) | Label-echo fix + test, image lightbox | Two visible bugs gone |
 | P1 (done) | Model routing Scout/Mistral, payload adapter, warm-up, translation prompt + polish | Faster, better Spanish |
 | P2 (done) | Chat without a page, auto-saved, Chats picker with auto-titles | Normal chat |
-| P3 | Digest persistence, resend-on-demand | Image once, cheaper turns |
+| P3 (done) | Page + digest persisted per conversation; image re-sent only on demand | Image once, cheaper turns |
 | P4 (done) | Contexto default, gate/guard updates, Reading removed | General knowledge with spoiler limits |
 | P5 | Watermark, polish | Visual identity |
 

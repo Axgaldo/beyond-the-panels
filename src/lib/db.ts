@@ -38,12 +38,21 @@ export interface ChatRecord {
   updatedAt: number
 }
 
+export interface ConversationPageRecord {
+  imageId: string
+  createdAt: number
+}
+
 export interface ConversationRecord {
   id: string
   title: string
   messages: ChatMessage[]
   createdAt: number
   updatedAt: number
+  /** Pages attached to this conversation; blobs live in the images table. */
+  pages?: ConversationPageRecord[]
+  /** Page digest by image id, so the image is never re-sent just for context. */
+  digests?: Record<string, string>
 }
 
 class BeyondDatabase extends Dexie {
