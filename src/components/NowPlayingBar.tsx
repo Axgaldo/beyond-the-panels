@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ChevronRight,
   Loader2,
@@ -40,6 +40,10 @@ function MiniCover({ accent, active }: { accent: string; active: boolean }) {
 
 export function NowPlayingBar() {
   const { t } = useI18n()
+  const { pathname } = useLocation()
+  // The Watcher is a chat: the floating player would sit on the composer on
+  // phones. Audio keeps playing; the bar is hidden there on small screens.
+  const hideOnWatcherMobile = pathname.startsWith('/watcher')
   const openMixer = useMixerSheet((state) => state.openMixer)
   const musicTrackId = useAudioStore((state) => state.musicTrackId)
   const musicStatus = useAudioStore((state) => state.musicStatus)
@@ -70,7 +74,11 @@ export function NowPlayingBar() {
     .join(' · ')
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-[calc(56px+var(--safe-bottom)+8px)] z-40 lg:inset-x-auto lg:bottom-5 lg:right-6 lg:w-[410px]">
+    <div
+      className={`pointer-events-none fixed inset-x-3 bottom-[calc(56px+var(--safe-bottom)+8px)] z-40 lg:inset-x-auto lg:bottom-5 lg:right-6 lg:w-[410px] ${
+        hideOnWatcherMobile ? 'hidden lg:block' : ''
+      }`}
+    >
       <div className="panel pointer-events-auto flex items-center gap-2 rounded-xl px-2.5 py-2 sm:px-3">
         <div className="absolute inset-x-0 top-0 h-[3px] comic-panel-strip opacity-80" />
         <Link to="/sound" className="flex min-w-0 flex-1 items-center gap-2.5" aria-label={t('nav.sound')}>

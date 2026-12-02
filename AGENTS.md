@@ -250,23 +250,27 @@ uses the `AI` binding. CORS is an origin allowlist (localhost + optionally any
 
 ### 6.3 Unified Watcher workspace
 
-`src/pages/WatcherPage.tsx` replaces the old separate Quick/Ask pages. `/watcher`,
-`/watcher/translate` and `/watcher/ask` all render this one workspace (the last two
-only choose the initial mode). A photograph is the entry point:
+`src/pages/WatcherPage.tsx` is the only Watcher surface. `/watcher`,
+`/watcher/translate` and `/watcher/ask` all render it (the extra routes are kept
+for old links). The layout is chat-first:
 
-- The user adds one page (up to 8 in a small page strip), then switches between
-  **Translate** and **Ask** tabs over the same `PageItem`.
+- **Conversation history**: a sidebar on desktop and a Chats modal on mobile
+  (`conversations` in IndexedDB). New chats are created and titled from the first
+  message, switchable and deletable; pages and digests travel with the chat.
+- **One page card**, not tabs: a compact thumbnail (tap for the lightbox) with the
+  target language, Translate / View translation, Look again, Add page and remove.
+  There is no Translate/Ask mode switch; translation is an action on the page and
+  its result opens as a card above the thread.
 - Each page holds its image id, compressed data URL, object URL, translation,
-  usage, cache flag and error state. Switching modes never clears the other.
-- The page image, translation and per-page chat are shared. Chat messages carry
-  `imageId`; the UI filters them to the active page, so switching pages does not
-  leak another page’s conversation.
-- Translate first or ask first both work. If a translation exists, the Ask request
-  uses a compact translation summary for text questions; visual questions
-  (`who`, `face`, `expression`, `costume`, `object`, `symbol`, `color`, `panel`,
-  `image`, etc.) send the image once and then use a page digest.
-- “New conversation” clears only the active page’s chat; it never deletes the
-  translation or corpus context.
+  usage, cache flag and error state.
+- Chat messages carry `imageId`; a message without one belongs to the whole
+  conversation and stays visible whichever page is attached.
+- Translate first or ask first both work. If a translation exists, text questions
+  reuse a compact summary; visual questions send the image once and then use the
+  page digest. “Look again” clears the digest so the next visual question resends
+  the image once.
+- A new conversation clears pages and digest; it never deletes the translation
+  cache.
 
 ### 6.4 Translation performance and Ask
 
@@ -491,8 +495,8 @@ Manual runtime checks (local browser):
   persisted mix, resume banner and playback across route navigation. With the
   current set of local files the tracks decode and play; empty slots keep the Demo
   chip and never play.
-- Unified Watcher (mocked backend): add page → translate → Ask; switching modes
-  keeps the image, translation and chat. Request bodies verified:
+- Unified Watcher: add page → Translate (action on the page card) → Ask; the
+  translation opens as a card above the same thread. Request bodies verified:
   - text question after translation: **no image**, translation summary present;
   - visual question ("Who is this?"): image + translation summary;
   - next follow-up: no image, page digest present.
@@ -605,9 +609,10 @@ Priority order:
 - **Clean comic pass**: the halftone/sunburst/hard-shadow layer was later removed
   per user feedback. Soft borders, flat surfaces and reduced copy are now the
   default; Bangers is reserved for display headings.
-- **Unified Watcher**: separate Quick/Ask products were merged into one page-first
-  workspace sharing image, translation, chat and session. This directly satisfies
-  the “one assistant” requirement.
+- **Unified Watcher**: separate Quick/Ask products were merged into one workspace
+  sharing image, translation, chat and conversation. A later pass removed the
+  mode tabs and moved translation into the page card, so the chat is always the
+  main surface. This satisfies the “one assistant” requirement.
 - **Selective image reuse**: after a translation, text questions do not resend the
   page; visual questions send it once and then use a digest. This is the main
   latency win available without changing the model.

@@ -44,7 +44,9 @@ export async function listConversations(): Promise<ConversationSummary[]> {
   if (!db) return []
   try {
     const records = await db.conversations.orderBy('updatedAt').reverse().toArray()
-    return records.filter((record) => record.messages.length > 0).map(summarize)
+    return records
+      .filter((record) => record.messages.length > 0 || (record.pages?.length ?? 0) > 0)
+      .map(summarize)
   } catch {
     return []
   }
@@ -102,7 +104,7 @@ export async function updateConversation(
       title: existing?.title ?? '',
       messages: existing?.messages ?? [],
       createdAt: existing?.createdAt ?? now,
-      updatedAt: existing?.updatedAt ?? now,
+      updatedAt: now,
       pages: patch.pages ?? existing?.pages ?? [],
       digests: patch.digests ?? existing?.digests ?? {},
     })

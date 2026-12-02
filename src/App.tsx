@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+﻿import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { CosmicBackground } from '@/components/CosmicBackground'
@@ -64,9 +64,9 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/sound" element={<SoundPage />} />
-                <Route path="/watcher" element={<WatcherPage initialMode="translate" />} />
-                <Route path="/watcher/translate" element={<WatcherPage initialMode="translate" />} />
-                <Route path="/watcher/ask" element={<WatcherPage initialMode="ask" />} />
+                <Route path="/watcher" element={<WatcherPage />} />
+                <Route path="/watcher/translate" element={<WatcherPage />} />
+                <Route path="/watcher/ask" element={<WatcherPage />} />
                 <Route path="/reading" element={<Navigate to="/watcher" replace />} />
                 <Route path="/usage" element={<UsagePage />} />
                 <Route path="/settings" element={<SettingsPage />} />
@@ -81,3 +81,4 @@ export default function App() {
     </>
   )
 }
+

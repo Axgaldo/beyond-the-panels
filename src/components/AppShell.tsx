@@ -89,7 +89,7 @@ function MobileNav() {
       aria-label={t('nav.primary')}
       style={{ paddingBottom: 'var(--safe-bottom)' }}
     >
-      <div className="mx-auto grid max-w-md grid-cols-4">
+      <div className="mx-auto grid max-w-md grid-cols-3">
         {items.map((item) => {
           const active = item.match(location.pathname)
           return (

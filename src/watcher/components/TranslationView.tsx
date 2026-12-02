@@ -103,8 +103,8 @@ export function TranslationView({
                         </span>
                       )}
                     </div>
-                    <p className="bubble-original mt-1.5 text-[11px] leading-relaxed">{bubble.original}</p>
-                    <p className="mt-1 text-[14px] font-bold leading-snug">{bubble.translation}</p>
+                    <p className="bubble-original mt-1.5 break-words text-[11px] leading-relaxed">{bubble.original}</p>
+                    <p className="mt-1 break-words text-[14px] font-bold leading-snug">{bubble.translation}</p>
                   </div>
                 </div>
               </li>
@@ -142,7 +142,7 @@ export function TranslationView({
                         <button
                           type="button"
                           onClick={() => onRemoveCharacter(name)}
-                          className="text-cyan-100/40 transition-colors hover:text-rose-200"
+                          className="-m-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-cyan-100/40 transition-colors hover:text-rose-200"
                           aria-label={`${t('common.remove')} ${name}`}
                         >
                           ×
@@ -174,7 +174,7 @@ export function TranslationView({
                         <button
                           type="button"
                           onClick={() => onRemoveTerm(entry.source)}
-                          className="ml-0.5 text-violet-100/35 transition-colors hover:text-rose-200"
+                          className="ml-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md text-violet-100/35 transition-colors hover:text-rose-200"
                           aria-label={`${t('common.remove')} ${entry.source}`}
                         >
                           ×

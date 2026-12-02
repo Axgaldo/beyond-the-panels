@@ -73,7 +73,7 @@ export function Modal({
   const width = size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-2xl' : 'max-w-xl'
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center overflow-y-auto p-3 sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-6">
       <div
         className="fixed inset-0 bg-[rgba(2,1,8,0.72)] backdrop-blur-sm"
         onClick={onClose}
@@ -84,7 +84,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`panel page-enter relative z-10 w-full ${width} rounded-3xl border-line/80 p-5 sm:p-6`}
+        className={`panel page-enter relative z-10 max-h-[calc(100dvh-1.5rem)] w-full ${width} overflow-y-auto rounded-3xl border-line/80 p-5 sm:max-h-[calc(100dvh-3rem)] sm:p-6`}
       >
         <button
           type="button"

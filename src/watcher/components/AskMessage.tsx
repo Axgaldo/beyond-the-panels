@@ -79,7 +79,7 @@ export function AskMessageView({
 
         {!message.error && answer && message.gate?.decision !== 'clarify' && message.gate?.decision !== 'refuse' && (
           <div className="rounded-lg rounded-tl-none border-2 border-line/80 bg-[#0e0b1d] px-4 py-3.5 shadow-[4px_4px_0_rgba(0,0,0,0.5)]">
-            <p className="whitespace-pre-line text-[13px] leading-relaxed text-star/92">{answer.answer}</p>
+            <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-star/92">{answer.answer}</p>
 
             {message.gate?.code === 'ask-guard-redacted' && (
               <p className="mt-2 rounded-lg border border-amber-200/15 bg-amber-200/[0.05] px-2.5 py-1.5 text-[10.5px] text-amber-100/70">
