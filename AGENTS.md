@@ -87,7 +87,9 @@ UI assets are used.
   benchmark is in `docs/MODEL_BENCHMARK.md`: route images to Llama 4 Scout and
   text to Mistral Small 3.1. **Scout and Mistral ignore the top-level `image`
   field**, so `runVision` must use content parts for them or it will ship
-  confident hallucinations.
+  confident hallucinations. **§17 is the current handover: the owner's latest
+  bug report (English answers, conversation reliability, chat height, missing
+  Ask action) with root causes, files and acceptance criteria.**
 - Visual reference: `docs/reference/space-reference.jfif` is a mood board only;
   it is not loaded by the app and no Marvel artwork is used.
 - Git: `origin` is configured to `Axgaldo/beyond-the-panels`. Only local commits
@@ -649,4 +651,186 @@ Commits are local. Suggested grouping for future work:
 
 Always run `npm run typecheck`, `npm test` and `npm run build` before committing
 changes that touch runtime code. Do not push.
+
+## 17. Handover — open bugs and pending work (2026-12-02)
+
+This section is for the next agent. It records what the owner reported, what was
+already tried, where the code is, and what "fixed" means. Read §1–16 first.
+
+**State at handover:** commit `4bbda22` (local, not pushed), Worker
+`b488ae76` deployed, 35 tests, typecheck and build green. The frontend on Pages
+is older until the owner pushes.
+
+### 17.1 Bugs reported by the owner (fix in this order)
+
+#### A. The Watcher answers in English and the answers are often wrong
+
+- **Symptom:** questions written in Spanish get English answers; content is
+  sometimes evasive or incorrect. This happens with both the text model
+  (Mistral) and image turns (Scout).
+- **Cause (likely):** `WATCHER_SYSTEM` rule 9 only says "Answer in the language of
+  the reader's question". Mistral defaults to English when the system prompt is
+  English and the question is short. Nothing in the request states the language.
+- **Fix:** detect the question language in the Worker and pass it explicitly.
+  - `worker/src/ask.ts` (after `sanitizeUserText`): a small `detectLanguage()`
+    (Spanish if `¿ ¡ ñ` or common Spanish stopwords; English otherwise). Put it in
+    `shared/policy.ts` so it can be unit-tested.
+  - `worker/src/prompts.ts` `buildWatcherUserPrompt`: add
+    `"The reader wrote in Spanish. Answer in Spanish."` (or English/German/…).
+  - Keep translation language independent: `targetLanguage` is for translation
+    only; never reuse it as the chat language.
+  - Add tests: Spanish question → prompt contains the Spanish instruction; English
+    question → English instruction.
+- **Acceptance:** 10/10 Spanish questions answered in Spanish in the production
+  build, including short ones ("¿quién es este?", "¿qué pasa aquí?").
+
+#### B. Conversations are still unreliable
+
+- **Symptom:** the chat seems to reset or switch by itself; sometimes the page
+  disappears after translating or asking; the list does not feel trustworthy.
+- **What is already done:** conversations live in IndexedDB (`conversations`
+  table); messages save on every append; pages and digests are stored per
+  conversation; page-only conversations are listed; `updatedAt` bumps on page
+  attach; duplicate pages are deduped; a bootstrap guard avoids overwriting fast
+  user actions.
+- **Remaining suspects (check in this order):**
+  1. **Fire-and-forget writes.** `appendMessage` calls `saveConversation(...)`
+     without awaiting, and `persistPages` calls `updateConversation(...)` without
+     awaiting. Switching conversation immediately after sending/attaching can
+     lose the last write. Fix with an awaited write queue per conversation, or
+     `await` the save in `openConversation`/`startConversation` before switching.
+  2. **Two sources of truth for the active id.** `conversationId` state and
+     `currentConversationId()` can disagree during the first render ('' vs a new
+     id). `currentConversationId()` writes to a record with empty messages; if the
+     user then switches, that record is orphaned. Log the id used for every save.
+  3. **Bootstrap race.** `bootstrappedRef`/`userTouchedRef` were added, but the
+     effect runs twice under StrictMode. Verify with a console log that
+     `applyConversation` runs at most once per mount.
+  4. **HMR noise.** In this environment the dev server reloads every few seconds
+     (`[vite] hot updated … WatcherPage.tsx`), which wipes in-memory state and
+     makes the bug look worse. **Always test with the production build**
+     (`npm run build` with `VITE_BASE`, then `npm run preview`), not `npm run dev`.
+- **Instrumentation to add (temporary, behind `import.meta.env.DEV`):** log
+  `conversationId`, `messages.length`, `pages.length` on boot, switch, save and
+  apply. Reproduce, then remove.
+- **Files:** `src/pages/WatcherPage.tsx` (`appendMessage`, `addFiles`,
+  `removePage`, `openConversation`, `startConversation`, `applyConversation`,
+  `ensureConversation` effect), `src/watcher/conversations.ts`, `src/lib/db.ts`.
+- **Acceptance:** send a message, attach a page, switch conversation and come
+  back within 1 s each time; nothing is lost; reload restores exactly the same
+  chat, page and translation; deleting a chat switches cleanly.
+
+#### C. The chat is too small / the layout is not optimised
+
+- **Cause:** to keep the composer above the fixed nav on mobile, the thread was
+  capped at `max-h-[29vh]`. It fits but feels tiny, and the page card + header
+  eat most of the screen.
+- **Fix direction:** make the Watcher a full-height flex column instead of a
+  scrolling page with capped boxes:
+  - container `flex h-[calc(100dvh-var(--shell-header)-var(--safe-bottom))] flex-col`
+    (or a grid with `minmax(0,1fr)` for the thread and `auto` for composer);
+  - thread `min-h-0 flex-1 overflow-y-auto`, composer at the end (no `max-h`);
+  - collapse the page card to a 56–64 px bar (thumbnail + title + primary action)
+    that expands on tap; collapse the “Context is on…” line into a chip;
+  - desktop: keep the sidebar and let the thread use the remaining height.
+- **Acceptance:** at 390×844 the thread is at least ~45 % of the viewport, the
+  composer is always visible, and nothing overlaps the bottom nav at 320×568.
+
+#### D. After a photo there is only “Translate”; asking should be primary
+
+- **Symptom:** the page card's only prominent (yellow) action is Translate; the
+  owner expects “ask about this page” to be the main action, with translation as
+  a secondary tool.
+- **Fix:** in the page card, make **Ask about this page** the primary button
+  (focus the composer, do not send anything) and **Translate** secondary; when a
+  translation exists, show “View translation” as a third, quiet action. The chat
+  must stay the visual centre of the screen.
+- **Acceptance:** a first-time reader attaches a page and immediately sees how to
+  ask a question; translation is discoverable but not the main call to action.
+
+#### E. The spoiler guard withholds benign answers
+
+- **Symptom:** general questions ("Who is Spider-Man?") sometimes return “Part of
+  that answer was withheld…” and `SPOILER_RISK` warnings.
+- **Cause:** `guardWatcherAnswer` applies `FUTURE_ANSWER_PATTERNS` to every answer;
+  an origin story or a “death of…” phrase trips it, even without a page.
+- **Fix:** when the request has no image and no digest, either skip the
+  sentence-level redaction (keep the pre-gate refusal for future questions) or
+  narrow the patterns to explicit future markers. Add tests for “Uncle Ben died”
+  in a background answer.
+- **Files:** `shared/policy.ts`, `worker/src/ask.ts`.
+
+### 17.2 Older issues still open
+
+- **Model reliability:** Scout still misreads curved/glossy photos and sometimes
+  merges bubbles; Mistral gives the best Spanish but misses visual nuance. See
+  `docs/MODEL_BENCHMARK.md`. Re-benchmark before changing models.
+- **Digest lacks page text when the page was not translated.** `digestFromAnswer`
+  appends the translation summary only if a translation exists, so “what does
+  this bubble say?” asks for the page again. Proposal: on the first image turn,
+  request a compact transcript (captions + key visuals) as part of the digest,
+  independent of translation.
+- **Conversation management:** no rename, no search; deleting a chat leaves its
+  images in IndexedDB until “Clear images” in Settings.
+- **Home still shows a “reading session” card** that links to `/reading` (which
+  redirects to `/watcher`). Decide whether to remove it or turn it into “recent
+  chats”.
+- **Offline banner** (`PwaBanners.tsx`) is fixed at `top-16` and covers the page
+  title when offline on mobile.
+- **Sound page redesign** (owner deferred, next iteration): player-first layout,
+  music controls not buried at the bottom.
+- **Watcher watermark** (eye sigil behind the thread) not implemented.
+- **No real-device pass** on iOS Safari (PWA install, keyboard, safe areas).
+- **Worker rate limits** are per isolate; the neuron usage is an estimate.
+
+### 17.3 Non-obvious traps (do not relearn these)
+
+- **Image payloads are model-specific.** Llama 3.2 Vision takes a top-level
+  `image`; Scout and Mistral require OpenAI-style content parts and **silently
+  answer without the image** otherwise. `worker/src/ai.ts` builds both; do not
+  simplify it away.
+- **Warm-up matters.** `/v1/warmup` loads both models when the Watcher mounts; a
+  cold Scout costs 15–20 s.
+- **Translation runs Scout + a text-only Mistral polish**; the polish must keep
+  `sound` items unchanged and names from the glossary.
+- **Digests are keyed by image id**, pages store `imageId` + blob separately.
+- **Page-only conversations must stay listed** and count for `updatedAt`, or a
+  page attached before the first message disappears on reload.
+- **Do not tie the answer language to the translation language.**
+- **`t()` keys must exist in both `en.ts` and `es.ts`** (test enforces parity).
+- **Test UI with the production preview**, not the dev server, in this
+  environment.
+
+### 17.4 Test protocol
+
+```bash
+npm run typecheck
+npm test
+$env:VITE_BASE='/beyond-the-panels/'; npm run build
+$env:VITE_BASE='/beyond-the-panels/'; npm run preview
+# http://localhost:4173/beyond-the-panels/
+```
+
+Manual checklist:
+
+1. New chat → Spanish question → answer in Spanish.
+2. Attach a page → Ask is the obvious primary action → ask a question → answer
+   uses the page; send a second question → no image in the request (check the
+   Network tab: `pageDigest` present, `image` absent).
+3. Translate → card appears above the same thread; reload → page + translation
+   restored and the chat is the same.
+4. Create three chats, switch quickly after sending → no message or page is lost;
+   delete the active one → the next one loads.
+5. 390×844 and 320×568: composer visible, thread readable, no horizontal scroll,
+   no overlap with the nav.
+
+### 17.5 Suggested order
+
+1. Language detection + explicit reply language (A).
+2. Ask-primary page card and full-height layout (C, D).
+3. Conversation write queue + instrumentation, then remove the caps that were
+   only there to hide the layout problem (B).
+4. Digest transcript + guard tuning (E and §17.2).
+5. Polish: rename chats, image cleanup, offline banner, watermark, sound page.
+
 
