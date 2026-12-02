@@ -38,11 +38,20 @@ export interface ChatRecord {
   updatedAt: number
 }
 
+export interface ConversationRecord {
+  id: string
+  title: string
+  messages: ChatMessage[]
+  createdAt: number
+  updatedAt: number
+}
+
 class BeyondDatabase extends Dexie {
   images!: EntityTable<PageImageRecord, 'id'>
   translations!: EntityTable<TranslationRecord, 'id'>
   audioAssets!: EntityTable<AudioAssetRecord, 'trackId'>
   chats!: EntityTable<ChatRecord, 'id'>
+  conversations!: EntityTable<ConversationRecord, 'id'>
 
   constructor() {
     super('beyond-the-panels')
@@ -51,6 +60,13 @@ class BeyondDatabase extends Dexie {
       translations: 'id, imageId, targetLanguage, createdAt',
       audioAssets: 'trackId, updatedAt',
       chats: 'id, sessionId, updatedAt',
+    })
+    this.version(2).stores({
+      images: 'id, createdAt',
+      translations: 'id, imageId, targetLanguage, createdAt',
+      audioAssets: 'trackId, updatedAt',
+      chats: 'id, sessionId, updatedAt',
+      conversations: 'id, updatedAt',
     })
   }
 }
@@ -87,5 +103,6 @@ export async function clearAllLocalData(): Promise<void> {
     db.translations.clear(),
     db.audioAssets.clear(),
     db.chats.clear(),
+    db.conversations.clear(),
   ])
 }

@@ -240,6 +240,11 @@ export const es: Messages = {
     'Pregunta por un cómic, un personaje o una escena. Adjunta una página cuando quieras que la lea.',
   'watcher.contextHint':
     'Contexto activo: responde dudas generales, pero no revela nada más allá de lo que has leído.',
+  'watcher.history': 'Chats',
+  'watcher.newChat': 'Nueva conversación',
+  'watcher.noChats': 'Aún no hay conversaciones.',
+  'watcher.untitled': 'Sin título',
+  'watcher.deleteChat': 'Borrar conversación',
   'watcher.cached': 'En caché',
   'watcher.samePage': 'La misma página, el mismo contexto.',
   'watcher.localOnly': 'Las páginas se quedan en este dispositivo.',

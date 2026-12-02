@@ -52,10 +52,12 @@ UI assets are used.
   display headings; Inter handles all UI. Yellow and pink are the only loud
   accents.
 - The Watcher is one workspace. A page is optional: general questions work
-  without one, and the chat is saved automatically. **Contexto is the default**:
-  background knowledge is allowed, future plot stays blocked. The Reading page is
-  removed (`/reading` redirects to `/watcher`); the reading session is now an
-  internal record, not a form.
+  without one, and the chat is saved automatically. **Conversations have their own
+  history**: a Chats button lists them, created and titled from the first message,
+  switchable and deletable; the old per-session chats are migrated on first load.
+  **Contexto is the default**: background knowledge is allowed, future plot stays
+  blocked. The Reading page is removed (`/reading` redirects to `/watcher`); the
+  reading session is now an internal record, not a form.
 - Models are routed by input: **Llama 4 Scout** for anything with an image,
   **Mistral Small 3.1** for text. Translation runs Scout for OCR and a cheap
   Mistral pass for natural language. A warm-up call fires when the Watcher mounts.
@@ -351,7 +353,8 @@ tests over weakening the gate. Do not add a “disable spoiler protection” swi
 | `images` | IndexedDB | compressed page photos (blob, hash id) | Settings → clear images |
 | `translations` | IndexedDB | translation-only cache records + estimate | Settings → clear cached translations |
 | `audioAssets` | IndexedDB | user-assigned local audio blobs | Settings → clear local audio |
-| `chats` | IndexedDB | per-session conversation messages | New conversation / erase all |
+| `chats` | IndexedDB | legacy per-session chat history (migrated on first load) | Settings → erase all |
+| `conversations` | IndexedDB | auto-titled conversation history for the Watcher | Delete in the chat list / Settings |
 
 - No images, prompts, chat or answers are stored on the server. The Worker logs
   only unhandled errors (without prompt/image content).

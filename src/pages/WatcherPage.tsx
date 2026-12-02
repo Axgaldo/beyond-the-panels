@@ -12,6 +12,7 @@ import {
   ScanText,
   Sparkles,
   Trash2,
+  History,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { evaluateAskGate } from '@shared/policy'
@@ -30,7 +31,15 @@ import { SpoilerShieldChip } from '@/watcher/components/ReadingContextBar'
 import { TranslationView } from '@/watcher/components/TranslationView'
 import { AskMessageView } from '@/watcher/components/AskMessage'
 import type { ChatMessage } from '@/watcher/chatTypes'
-import { loadChat, saveChat } from '@/watcher/chatStorage'
+import {
+  createConversationId,
+  deleteConversation,
+  ensureConversation,
+  listConversations,
+  loadConversation,
+  saveConversation,
+  type ConversationSummary,
+} from '@/watcher/conversations'
 import { askWatcher, translatePage, warmUpWatcher, WatcherApiError } from '@/watcher/api'
 import { watcherErrorCode, watcherErrorKey } from '@/watcher/errors'
 import { getCachedTranslation, putCachedTranslation } from '@/watcher/translationCache'
@@ -42,6 +51,15 @@ import { notify } from '@/store/toast'
 
 type Mode = 'translate' | 'ask'
 type PageStatus = 'ready' | 'translating' | 'done' | 'error'
+
+function formatConversationDate(timestamp: number): string {
+  const date = new Date(timestamp)
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  }
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
 
 interface PageItem {
   key: string
@@ -125,6 +143,9 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const [targetLanguage, setTargetLanguage] = useState<TranslationLanguage>(defaultTarget)
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [conversationId, setConversationId] = useState<string>('')
+  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
   const [processingAll, setProcessingAll] = useState(false)
@@ -147,15 +168,22 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   }, [activeSessionId, ensureSession, defaultReveal, t])
 
   useEffect(() => {
-    if (!session) return
     let cancelled = false
-    void loadChat(session.id).then((stored) => {
-      if (!cancelled) setMessages(stored)
+    void ensureConversation().then(async (found) => {
+      if (cancelled) return
+      if (found) {
+        setConversationId(found.id)
+        setMessages(found.messages)
+      } else {
+        setConversationId(createConversationId())
+      }
+      const list = await listConversations()
+      if (!cancelled) setConversations(list)
     })
     return () => {
       cancelled = true
     }
-  }, [session?.id])
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -168,11 +196,10 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
   }, [messages.length, thinking])
 
   const activePage = pages.find((page) => page.key === activeKey) ?? pages[0]
-  // Messages without a page belong to the whole conversation, so they stay
-  // visible whichever page is attached.
-  const visibleMessages = messages.filter(
-    (message) => !message.imageId || message.imageId === activePage?.imageId,
-  )
+  // Without an attached page there is nothing to filter: show the whole thread.
+  const visibleMessages = activePage
+    ? messages.filter((message) => !message.imageId || message.imageId === activePage.imageId)
+    : messages
 
   const addFiles = async (files: FileList | File[]) => {
     const list = Array.from(files).filter((file) => file.type.startsWith('image/'))
@@ -302,10 +329,14 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
 
   const translationText = activePage?.result ? summarizeTranslation(activePage.result) : undefined
 
-  const appendMessage = (message: ChatMessage, sessionId: string) => {
+  const appendMessage = (message: ChatMessage) => {
     setMessages((current) => {
       const next = [...current, message]
-      void saveChat(sessionId, next)
+      const id = conversationId || createConversationId()
+      if (!conversationId) setConversationId(id)
+      void saveConversation(id, next).then(async () => {
+        setConversations(await listConversations())
+      })
       return next
     })
   }
@@ -346,7 +377,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
       translation: includeImage ? page?.result : undefined,
     }
     setInput('')
-    appendMessage(userMessage, current.id)
+    appendMessage(userMessage)
     setThinking(true)
 
     if (localGate.decision !== 'answer') {
@@ -359,7 +390,6 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           imageId: page?.imageId,
           gate: localGate,
         },
-        current.id,
       )
       setThinking(false)
       return
@@ -396,7 +426,6 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           gate: response.gate,
           neurons: response.usage.neurons,
         },
-        current.id,
       )
 
       if (response.gate.decision === 'answer' && response.answer.answer) {
@@ -420,7 +449,6 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           error: true,
           errorCode: error instanceof WatcherApiError ? error.code : undefined,
         },
-        current.id,
       )
     } finally {
       setThinking(false)
@@ -436,17 +464,48 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     focusComposer()
   }
 
-  const newConversation = async () => {
-    if (!session) return
-    const pageMessages = visibleMessages
-    if (!pageMessages.length) return
-    setMessages((current) => current.filter((message) => message.imageId !== activePage?.imageId))
-    const remaining = messages.filter((message) => message.imageId !== activePage?.imageId)
-    await saveChat(session.id, remaining)
-    if (activePage) {
-      delete digestsRef.current[activePage.key]
-      lastSentImageRef.current.delete(activePage.imageId)
+  const resetPages = () => {
+    for (const page of pagesRef.current) URL.revokeObjectURL(page.previewUrl)
+    pagesRef.current = []
+    setPages([])
+    setActiveKey(null)
+    digestsRef.current = {}
+    lastSentImageRef.current.clear()
+    setViewerOpen(false)
+  }
+
+  const startConversation = () => {
+    resetPages()
+    setMessages([])
+    setConversationId(createConversationId())
+    setHistoryOpen(false)
+  }
+
+  const openConversation = async (id: string) => {
+    setHistoryOpen(false)
+    if (id === conversationId) return
+    const data = await loadConversation(id)
+    if (!data) return
+    resetPages()
+    setMessages(data.messages)
+    setConversationId(id)
+  }
+
+  const removeConversation = async (id: string) => {
+    await deleteConversation(id)
+    const rest = await listConversations()
+    setConversations(rest)
+    if (id !== conversationId) return
+    if (rest[0]) {
+      const data = await loadConversation(rest[0].id)
+      if (data) {
+        resetPages()
+        setMessages(data.messages)
+        setConversationId(data.id)
+        return
+      }
     }
+    startConversation()
   }
 
   return (
@@ -458,7 +517,79 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
           </h1>
           <p className="mt-1 text-[12px] text-mist/60">{t('watcher.subtitle')}</p>
         </div>
-        <SpoilerShieldChip />
+        <div className="flex items-center gap-2">
+          <SpoilerShieldChip />
+          <div className="relative">
+            <button
+              type="button"
+              className="chip chip-cyan"
+              onClick={() => setHistoryOpen((open) => !open)}
+              aria-expanded={historyOpen}
+              aria-label={t('watcher.history')}
+            >
+              <History size={11} />
+              <span className="hidden sm:inline">{t('watcher.history')}</span>
+              {conversations.length > 0 && (
+                <span className="tabular-nums opacity-70">{conversations.length}</span>
+              )}
+            </button>
+
+            {historyOpen && (
+              <>
+                <button
+                  type="button"
+                  className="fixed inset-0 z-20 cursor-default"
+                  aria-label={t('common.close')}
+                  onClick={() => setHistoryOpen(false)}
+                />
+                <div className="absolute right-0 z-30 mt-1.5 w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-line bg-ink/95 p-1.5 shadow-2xl backdrop-blur">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm w-full justify-start"
+                    onClick={startConversation}
+                  >
+                    <Plus size={12} />
+                    {t('watcher.newChat')}
+                  </button>
+                  <ul className="mt-1 max-h-[min(60vh,22rem)] space-y-0.5 overflow-y-auto">
+                    {conversations.length === 0 && (
+                      <li className="px-2 py-3 text-[11px] text-mist/45">{t('watcher.noChats')}</li>
+                    )}
+                    {conversations.map((conversation) => (
+                      <li
+                        key={conversation.id}
+                        className={`flex items-center gap-0.5 rounded-lg ${
+                          conversation.id === conversationId ? 'bg-white/[0.06]' : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          className="min-w-0 flex-1 px-2 py-1.5 text-left"
+                          onClick={() => void openConversation(conversation.id)}
+                        >
+                          <span className="block truncate text-[11.5px] text-star">
+                            {conversation.title || t('watcher.untitled')}
+                          </span>
+                          <span className="block text-[9px] text-mist/40">
+                            {formatConversationDate(conversation.updatedAt)}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-mist/35 hover:bg-rose-300/10 hover:text-rose-200"
+                          aria-label={t('watcher.deleteChat')}
+                          onClick={() => void removeConversation(conversation.id)}
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       {session && (
@@ -840,7 +971,7 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
                   <button
                     type="button"
                     className="mb-2 self-start text-[9.5px] text-mist/40 underline-offset-4 hover:text-star hover:underline"
-                    onClick={() => void newConversation()}
+                    onClick={() => startConversation()}
                   >
                     {t('ask.newChat')}
                   </button>
@@ -916,4 +1047,6 @@ export default function WatcherPage({ initialMode = 'translate' }: { initialMode
     </div>
   )
 }
+
+
 

@@ -238,6 +238,11 @@ export const en = {
     'Ask about a comic, a character or a scene. Attach a page whenever you want me to read it.',
   'watcher.contextHint':
     'Context is on: general questions are answered, but nothing beyond what you have read is revealed.',
+  'watcher.history': 'Chats',
+  'watcher.newChat': 'New conversation',
+  'watcher.noChats': 'No conversations yet.',
+  'watcher.untitled': 'Untitled',
+  'watcher.deleteChat': 'Delete conversation',
   'watcher.cached': 'Cached',
   'watcher.samePage': 'Same page, same context.',
   'watcher.localOnly': 'Pages stay on this device.',
