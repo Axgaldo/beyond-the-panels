@@ -2,7 +2,7 @@
 
 > Read this before touching the code. It is the working memory of the project:
 > architecture, decisions, status, limitations and the constraints that must not
-> be broken. Last updated: 2026-12-01.
+> be broken. Last updated: 2026-12-02 (evening audit — see §18).
 
 ## 1. What this is
 
@@ -24,6 +24,15 @@ and yellow/pink accents. The Watcher carries the cosmic dimension (eye sigil,
 indigo surface, speech-bubble cards); the rest of the app stays quiet. It is not
 a dashboard and not a generic chatbot. No Marvel artwork, logos or copyrighted
 UI assets are used.
+
+**The idea, in the owner's words (2026-12-02):** a friendly, low-friction
+companion for reading comics. You put on ambient music, you photograph the page
+in your hands, and you chat **in Spanish** — translate it, ask anything about
+it. The chat is the product; the page is only context. Zero forms, zero jargon,
+zero dashboards in the reader's face. Earlier iterations drifted into mode
+switches, session forms and developer settings in the main flow, and the owner
+rejected that direction; when in doubt, simplify and move work out of the
+reader's way.
 
 ## 2. Status at a glance
 
@@ -47,6 +56,13 @@ UI assets are used.
   build, licence, PWA), Settings links to the repository and GitHub profile, the
   build version injected from `package.json` (`__APP_VERSION__` →
   `src/lib/appInfo.ts`), and `docs/MUSIC_PIPELINE.md`.
+- **Direction change (2026-12-02, evening):** the owner wants the app
+  **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
+  user-friendliness as the top priority. A live audit on the production build
+  reproduced bugs A and E and found new verified bugs (§18.3): a mojibake regex
+  that stops accented Spanish visual questions from ever sending the image,
+  English strings injected server-side into answers, and a reading session
+  shared across all conversations. §18.6 supersedes the order in §17.5.
 - Visual direction: flat comic minimalism. Soft 1px panel borders, 16–18px radii,
   no textures, no sunbursts, no stacked decorations. Bangers is used only for
   display headings; Inter handles all UI. Yellow and pink are the only loud
@@ -120,7 +136,11 @@ UI assets are used.
   AI-generated music (Treblo) on 2026-12-01, so it is allowed, but every file
   needs a recorded licence/credit and no prompt may imitate a named artist or a
   protected theme. See `docs/MUSIC_PIPELINE.md`.
-- Default UI language English; Spanish selectable. Cosmic visual identity.
+- **The app is exclusively in Spanish** (owner decision, 2026-12-02 evening —
+  supersedes the original brief's "English default UI"): UI copy, the Watcher's
+  answers (always Spanish, whatever language the question is written in),
+  manifest and store copy. Server-injected strings must be Spanish too. Cosmic
+  visual identity.
 - Fully installable PWA.
 - Do not push. Commit locally with clear messages.
 
@@ -314,8 +334,12 @@ from the Llama 3.2 era and kept for history.
 
 ### 6.5 Reading sessions & reveal levels
 
-`ReadingSession` (shared type) is now an **internal record**: the app creates one
-per conversation and the reader never fills a form. It holds a confirmed position
+`ReadingSession` (shared type) is now an **internal record** and the reader
+never fills a form. Known deviation (see §18.3 I): the active session is
+currently **global, shared across all conversations** (`WatcherPage.send` uses
+`useActiveSession()`), so glossary, characters, facts and reveal level bleed
+between chats; the "one session per conversation" intent is not yet implemented.
+It holds a confirmed position
 if the reader states one in chat, a reveal level, characters met, glossary and
 confirmed facts. `sanitizeSession` strips a confirmation timestamp that has no
 actual position, and strips unconfirmed facts. “Extended” (the **Contexto**
@@ -451,8 +475,11 @@ Do not generate music with AI. Do not remove the licensing requirement.
 
 - TypeScript strict; no `any` unless unavoidable. Shared code must stay free of
   DOM/Cloudflare APIs so it can run in both environments.
-- UI copy lives in `src/i18n/messages/en.ts`; **every key must exist in `es.ts`**
-  (test enforces parity). Add copy to both at once.
+- **UI copy is Spanish-first.** During the Spanish-only migration (§18.5),
+  `src/i18n/messages/es.ts` becomes the single source of truth and
+  `MessageKey`; `en.ts` is deleted together with the EN/ES parity test, which
+  is replaced by a completeness/non-empty test on `es.ts` alone. All new copy
+  goes straight into `es.ts`.
 - Use the existing design tokens/classes (`.panel`, `.btn`, `.chip`, `.field`,
   `.eyebrow`, `.audio-range`, `.ambience-tile`, `.speech-bubble`, `.watcher-zone`,
   `.comic-kicker`, etc.) before inventing new CSS.
@@ -530,8 +557,10 @@ global rate-limit behaviour.
 
 Priority order:
 
-1. Decide the three Watcher questions in `docs/WATCHER_V2.md` (model A/B, Contexto
-   mode, future of the Reading page), then run P1–P4.
+1. Spanish-only conversion, always-Spanish answers, the mojibake fix and the
+   Spanish guard strings (§18.6 items 1–2). The `docs/WATCHER_V2.md` decisions
+   (model routing, Contexto default, Reading removal) are settled and shipped;
+   the old items below are unchanged.
 2. Sound page: the mechanics are accepted but the layout must become more direct
    and player-first, with the music controls not buried at the bottom. Deferred by
    the owner to the next iteration (2026-12-02).
@@ -639,6 +668,15 @@ Priority order:
 - **No server storage**: meets “no traditional database”, keeps privacy strong.
 - **English default UI, target translation default Spanish**: matches the
   product brief (English UI default) and the primary reader’s use case.
+  *Superseded 2026-12-02 (evening) by the Spanish-only decision below.*
+- **Spanish-only app (2026-12-02, evening)**: the owner retired the bilingual
+  English-default design. UI, the Watcher’s answers (always Spanish, never
+  inferred from the question), the PWA manifest and store copy are Spanish-only.
+  Why: the English default plus an advisory prompt rule let the chatbot drift
+  into English mid-answer (verified live — §18.1), and the EN/ES toggle plus two
+  dictionaries added complexity without value for a single-language reader.
+  The translation target stays a separate concept (default Spanish). See
+  §18.5 for the bounded implementation plan.
 
 ## 16. Commit workflow
 
@@ -824,7 +862,9 @@ Manual checklist:
 5. 390×844 and 320×568: composer visible, thread readable, no horizontal scroll,
    no overlap with the nav.
 
-### 17.5 Suggested order
+### 17.5 Suggested order (superseded by §18.6)
+
+Kept for history; §18.6 is the current order.
 
 1. Language detection + explicit reply language (A).
 2. Ask-primary page card and full-height layout (C, D).
@@ -832,5 +872,162 @@ Manual checklist:
    only there to hide the layout problem (B).
 4. Digest transcript + guard tuning (E and §17.2).
 5. Polish: rename chats, image cleanup, offline banner, watermark, sound page.
+
+## 18. Live audit (2026-12-02, evening) — verified state and direction
+
+A second handover, written the same evening §17 was. The whole Watcher path
+(client, Worker, shared policy) was read line by line on commit `5fb6e94`, and
+the **production build** (`VITE_BASE=/beyond-the-panels/`, `npm run preview`)
+was driven in the owner's Chrome against the **live Worker**, including a real
+Spanish question ("¿Quién es Spider-Man?", no page) with the UI switched to ES.
+Bugs A and E reproduced live; several new bugs were found. This section is
+authoritative over §17.5.
+
+### 18.1 Reproduced live
+
+- The answer body came back in Spanish (Mistral follows the question), but
+  every system string was English: "Part of that answer was withheld to avoid
+  spoiling the story.", "Careful — this touches on events beyond the page.",
+  "BASIS: OBSERVED" and the server-injected "Some details were withheld
+  because they could reveal events beyond the page you shared." (18.3 F/G/H).
+- A general no-photo question had benign content withheld by the spoiler guard:
+  bug E confirmed end to end.
+- Also confirmed working: auto-title from the first message, new conversations
+  without messages staying out of the list, page + translation restore after
+  reload, instant translation-cache reuse.
+
+### 18.2 §17.1 bugs confirmed in code (locations)
+
+- **A:** no language field anywhere in the Ask path (`shared/api.ts:37-47`);
+  rule 9 (`worker/src/prompts.ts:33`) is the only and advisory language
+  instruction; the whole prompt scaffolding and output labels are English.
+- **B:** confirmed and worse than documented — see 18.3 J.
+- **C:** thread capped at `max-h-[29vh]` / `sm:max-h-[52vh]`
+  (`WatcherPage.tsx:928`); the enclosing section has auto height so `flex-1`
+  is inert; the composer scrolls with the document.
+- **D:** there is **no "Ask about this page" action at all**; the only yellow
+  primary button in the page card is Translate (`WatcherPage.tsx:755-821`).
+- **E:** `guardWatcherAnswer` applies `FUTURE_ANSWER_PATTERNS` to every answer
+  with no knowledge of image/digest presence (`shared/policy.ts:191-273`, leak
+  check at 227-228); bare patterns (`spoiler`, `the ending`, `death of`,
+  Spanish bare verbs `gana/muere/pierde`) redact benign background answers.
+
+### 18.3 New bugs found and verified (not in §17)
+
+- **F. Mojibake in the vision heuristic — the top Spanish-quality bug.**
+  `WatcherPage.tsx:102` contains double-encoded UTF-8: `qui[eÃ©]n`,
+  `expresi[oÃ³]n`, `s[iÃ­]mbolo`, `vi[nÃ±]eta`, `acci[oÃ³]n`, `qu[eÃ©]`.
+  Those character classes never match real accented words, so "¿quién es
+  este?", "¿qué expresa su cara?", "¿qué es este símbolo?" are classified as
+  text-only once a translation exists → the image is not sent, the model
+  answers from the translation summary alone and the Worker strips
+  observations/identifications — evasive or wrong answers exactly where the
+  reader points at the page. This is a main contributor to "el chatbot no
+  entiende / responde mal". Fix: repair the encoding, make the keyword list
+  Spanish-first (English words as fallback), and add tests with accented
+  questions.
+- **G. Server-injected guard strings are hardcoded English.**
+  `shared/policy.ts:237, 249-251, 283-294`: the withheld-note, the
+  "On this page:" fallback and `safeRefusal()` are written into `answer`
+  verbatim and never localized (verified live with the ES UI on). With a
+  Spanish-only app the simplest fix is to write these strings in Spanish in
+  `shared/policy.ts` and update the tests that assert the English prose.
+- **H. "BASIS: OBSERVED" on photo-less general questions.** Verified live: a
+  no-image, no-digest question still renders `BASIS: OBSERVED`. Hide the basis
+  chip when no page is attached, or render a knowledge/background basis.
+- **I. The reading session is global, not per conversation.** `send()` uses
+  `useActiveSession()` (`WatcherPage.tsx:123, 463-464`), so glossary,
+  characters, facts and reveal level bleed across every chat (§6.5 notes the
+  deviation). Scope it to the conversation, or make the sharing explicit and
+  documented.
+- **J. Conversation writes race and corrupt.** All five write sites are
+  fire-and-forget (`void`, `WatcherPage.tsx:186, 349-352, 365, 449, 551`);
+  `saveConversation`/`updateConversation`
+  (`src/watcher/conversations.ts:76-110`) are read-then-put whole-record
+  writes with no transaction, so concurrent writes silently drop fields (a
+  digest or a page list). Switching conversation while an Ask is in flight
+  appends the answer to the **new** thread in memory but saves it under the
+  **old** id (`appendMessage`'s updater, lines 444-454). Four id-creation
+  sites (171-176, 260, 447, 592) can mint orphan records, and
+  `updateConversation` creates ghost "Sin título" chats that survive because
+  the list keeps page-only records. `lastSentImageRef` is not persisted, so
+  the first visual question after every reload re-sends the image. Fix
+  direction: one awaited write queue per conversation, a single id source of
+  truth, and request-level conversation locking that survives switches.
+- **K. Small verified defects to sweep in the Spanish pass.**
+  `settings.modelNote` still says Llama 3.2; `home.watcherStat` mentions
+  "Llama 3.2 Vision · spoiler-gated"; `README.md` still says audio is "not
+  bundled yet" (all 18 files are committed); the manifest is English
+  (`lang: 'en'`, English name/shortcuts; the "Quick Translate" shortcut points
+  at the legacy `#/watcher/translate`); the offline banner (`top-16`) covers
+  the page H1 on mobile; Home still links a "reading session" card to the
+  retired `/reading`; `removePage` rewrites `createdAt` (attach order lost);
+  `ReadingContextBar` is dead code; the Sound page's music catalogue sits at
+  the very bottom and the hero play button just scrolls there.
+
+### 18.4 What the audit did NOT find broken
+
+The audio engine and catalogue, client image compression + hash reuse, the
+translation cache, the Worker payload adapter (content parts for Scout and
+Mistral), zero-token pre-gate refusals, IndexedDB image handling and the PWA
+shell all match their documentation. The mechanics are sound; the problems are
+language, heuristics, write discipline and layout priority.
+
+### 18.5 Spanish-only conversion — what it takes (one bounded pass)
+
+1. Default: `readInitialLanguage()` falls back to `'es'`
+   (`src/i18n/index.tsx:24`); reduce `UI_LANGUAGES` to `['es']`
+   (`shared/types.ts:19-20`). Stale `btp.language === 'en'` values are then
+   ignored automatically.
+2. Remove the EN/ES toggle (`src/components/AppShell.tsx:136`,
+   `src/components/LanguageToggle.tsx`) and the language grid in Settings
+   (`src/pages/SettingsPage.tsx:191-217`).
+3. Make `es.ts` the source of `MessageKey` and of `t()`; delete `en.ts` and
+   replace the EN/ES parity test (`tests/policy.test.ts:415-425`) with a
+   completeness/non-empty test on `es.ts` alone.
+4. Spanish manifest and shell: `vite.config.ts` (name, description, shortcut
+   names, `lang: 'es'`) and `index.html` (`lang="es"`, title, meta
+   description). The i18n provider already syncs
+   `document.documentElement.lang`.
+5. Watcher answers: add an explicit rule to `WATCHER_SYSTEM` ("You always
+   write the ANSWER prose in Spanish, whatever language the reader uses") and
+   end `buildWatcherUserPrompt` with "Responde siempre en español." — no
+   detection, no dependence on the question's language (owner decision). Keep
+   the labelled blocks (`ANSWER:`, `OBSERVATIONS:`, …) as-is: they are a
+   parsing protocol, not user-facing prose. `targetLanguage` keeps governing
+   only translation. Tests: a Spanish question and an English question both
+   produce the Spanish instruction.
+6. Localize the server-injected strings (18.3 G) and the basis chip (18.3 H).
+7. Sweep the copy in 18.3 K. Keep the "cosmic narrator" voice — short, warm,
+   Spanish.
+
+### 18.6 Priority order (supersedes §17.5)
+
+1. **Spanish-only pass** (18.5) + always-Spanish answers in the Worker + the
+   mojibake fix with tests (18.3 F) + Spanish guard strings (18.3 G). This
+   bundle is what makes the chatbot feel right to its only reader.
+2. **Ask-primary + full-height layout** (§17.1-C/D): collapse the page card to
+   a bar (thumbnail + title + one primary action); "Preguntar sobre esta
+   página" is the only yellow action and just focuses the composer; Translate
+   is secondary; the thread becomes `min-h-0 flex-1` inside a `dvh` column
+   with the composer pinned above the mobile nav.
+3. **Conversation write queue** (18.3 J) and a per-conversation session scope
+   decision (18.3 I); then remove the caps that only hid the layout problem.
+4. **Guard tuning** (§17.1-E): no sentence redaction without an attached page
+   or digest (keep the pre-inference gate), split answer patterns from
+   question patterns, and add the "Uncle Ben died" test.
+5. **Polish:** replace Home's dead reading card with recent chats, Sound page
+   player-first pass, offline banner position, watermark, README audio copy,
+   chat rename, image cleanup on chat delete.
+
+### 18.7 Traps to add to §17.3
+
+- `questionNeedsVision` was saved with mojibake once; never edit that regex
+  without adding accented-Spanish tests.
+- Dev (StrictMode) doubles the bootstrap migration and `appendMessage`'s side
+  effects: ghost chats and duplicated messages under `npm run dev` are
+  dev-only artifacts; judge reliability only on the production preview.
+- `updateConversation` creates records from nothing: any call with a fresh id
+  writes a ghost "Sin título" conversation that the list will show.
 
 
