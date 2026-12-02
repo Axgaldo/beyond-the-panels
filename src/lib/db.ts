@@ -53,6 +53,8 @@ export interface ConversationRecord {
   pages?: ConversationPageRecord[]
   /** Page digest by image id, so the image is never re-sent just for context. */
   digests?: Record<string, string>
+  /** Image ids whose photo the model has already seen in this conversation. */
+  sentImages?: string[]
 }
 
 class BeyondDatabase extends Dexie {

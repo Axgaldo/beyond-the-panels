@@ -237,6 +237,7 @@ export const es = {
   'watcher.contextHint':
     'Contexto activo: responde dudas generales, pero no revela nada más allá de lo que has leído.',
   'watcher.contextChip': 'Contexto activo',
+  'watcher.answerParked': 'La respuesta se guardó en la conversación donde preguntaste.',
   'watcher.history': 'Chats',
   'watcher.newChat': 'Nueva conversación',
   'watcher.noChats': 'Aún no hay conversaciones.',

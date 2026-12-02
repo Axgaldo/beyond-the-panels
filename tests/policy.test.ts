@@ -17,6 +17,7 @@ import { normalizeTranslation } from '../worker/src/translate'
 import { validateImage } from '../worker/src/images'
 import { AMBIENCE_LAYERS, AUDIO_PRESETS, MUSIC_CATEGORIES, MUSIC_TRACKS } from '../src/audio/catalog'
 import { es } from '../src/i18n/messages/es'
+import { enqueueWrite } from '../src/watcher/writeQueue'
 import { questionNeedsVision } from '../src/watcher/vision'
 import { buildWatcherUserPrompt, WATCHER_SYSTEM } from '../worker/src/prompts'
 
@@ -431,6 +432,61 @@ describe('pricing', () => {
     const neurons = estimateNeurons(1_000_000, 0)
     expect(neurons).toBeCloseTo(MODEL_PRICING.neuronsPerMillionInputTokens, 0)
     expect(estimateNeurons(0, 0)).toBe(0)
+  })
+})
+
+describe('conversation write queue', () => {
+  it('serialises writes per key so read-modify-write never overlaps', async () => {
+    const events: string[] = []
+    const slowReadModifyWrite = async () => {
+      events.push('read1')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      events.push('put1')
+    }
+    const fastReadModifyWrite = async () => {
+      events.push('read2')
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      events.push('put2')
+    }
+    await Promise.all([
+      enqueueWrite('conv-queue-a', slowReadModifyWrite),
+      enqueueWrite('conv-queue-a', fastReadModifyWrite),
+    ])
+    // The second write must not read before the first write has been put.
+    expect(events).toEqual(['read1', 'put1', 'read2', 'put2'])
+  })
+
+  it('runs different conversations concurrently', async () => {
+    const events: string[] = []
+    const slow = async () => {
+      events.push('a-start')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      events.push('a-end')
+    }
+    const fast = async () => {
+      events.push('b-start')
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      events.push('b-end')
+    }
+    await Promise.all([enqueueWrite('conv-queue-a', slow), enqueueWrite('conv-queue-b', fast)])
+    expect(events.indexOf('b-end')).toBeLessThan(events.indexOf('a-end'))
+  })
+
+  it('keeps the queue alive after a failed write and propagates results', async () => {
+    const failing = enqueueWrite('conv-queue-c', async () => {
+      throw new Error('boom')
+    })
+    await expect(failing).rejects.toThrow('boom')
+    const result = await enqueueWrite('conv-queue-c', async () => 'ok')
+    expect(result).toBe('ok')
+  })
+
+  it('drops idle queues so the map does not grow without bound', async () => {
+    await enqueueWrite('conv-queue-d', async () => 1)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    // The internal map is not exported; the observable contract is that new
+    // writes still work and complete in order after the queue went idle.
+    expect(await enqueueWrite('conv-queue-d', async () => 2)).toBe(2)
   })
 })
 

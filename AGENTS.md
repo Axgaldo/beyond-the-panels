@@ -334,11 +334,12 @@ from the Llama 3.2 era and kept for history.
 
 ### 6.5 Reading sessions & reveal levels
 
-`ReadingSession` (shared type) is now an **internal record** and the reader
-never fills a form. Known deviation (see §18.3 I): the active session is
-currently **global, shared across all conversations** (`WatcherPage.send` uses
-`useActiveSession()`), so glossary, characters, facts and reveal level bleed
-between chats; the "one session per conversation" intent is not yet implemented.
+`ReadingSession` (shared type) is an **internal record**; the reader never
+fills a form. There is **one shared reading session across all conversations**
+(`WatcherPage.send` uses `useActiveSession()`): glossary, characters, facts,
+reveal level and confirmed position accumulate for the reader, not per chat —
+a deliberate decision (2026-12-03, §15), documented as such since §18.3 I
+flagged the original mismatch.
 It holds a confirmed position
 if the reader states one in chat, a reveal level, characters met, glossary and
 confirmed facts. `sanitizeSession` strips a confirmation timestamp that has no
@@ -677,6 +678,14 @@ Priority order:
   dictionaries added complexity without value for a single-language reader.
   The translation target stays a separate concept (default Spanish). See
   §18.5 for the bounded implementation plan.
+- **One shared reading session (2026-12-03)**: the glossary, characters,
+  facts, reveal level and confirmed position remain a single global context
+  shared by all conversations — now a deliberate design, not an accident
+  (§6.5). Why: the reader is one person, an accumulated glossary keeps
+  terminology consistent across chats and pages, and per-conversation sessions
+  would reintroduce the session bureaucracy the owner rejected. If glossary
+  contamination ever shows up across different series, revisit by scoping the
+  session to the conversation.
 
 ## 16. Commit workflow
 
@@ -1020,7 +1029,18 @@ yellow action** (focuses the composer; Translate is secondary), thread
 vision-model QA pass (GPT-6 Luna over real screenshots) confirmed the chat is
 the visual centre at 390 and flagged the small-screen clips, which were then
 fixed (header chips collapse under 430 px, icon-only Chats button, no-wrap
-page title row, slimmer thumbnail). Items 3–5 remain.
+page title row, slimmer thumbnail). Item 3 — conversation write discipline:
+every IndexedDB write goes through a per-conversation queue
+(`src/watcher/writeQueue.ts`, unit-tested), `appendMessageToConversation`
+reads the record inside the queue, the active conversation id lives in a
+synchronous ref (one source of truth: no more double-minted ghost chats), an
+answer that arrives after a chat switch is **parked in the conversation where
+the question was asked** (with a toast) instead of leaking into the visible
+thread, `sentImages` is persisted so a reload no longer re-sends the page
+image, and opening a chat drains its pending writes first. Verified live:
+mid-flight switch, reopen, reload and delete all keep every message, page and
+translation. The reading session stays deliberately shared (see §15). Items
+4–5 remain.
 
 1. **Spanish-only pass** (18.5) + always-Spanish answers in the Worker + the
    mojibake fix with tests (18.3 F) + Spanish guard strings (18.3 G). This

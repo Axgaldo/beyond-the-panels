@@ -1,5 +1,6 @@
 import { getDb, type ConversationPageRecord, type ConversationRecord } from '@/lib/db'
 import type { ChatMessage } from './chatTypes'
+import { enqueueWrite } from './writeQueue'
 
 export type { ConversationPageRecord }
 
@@ -14,6 +15,8 @@ export interface ConversationData extends ConversationSummary {
   messages: ChatMessage[]
   pages: ConversationPageRecord[]
   digests: Record<string, string>
+  /** Image ids whose photo the model has already seen in this conversation. */
+  sentImages: string[]
 }
 
 function conversationId(): string {
@@ -63,64 +66,113 @@ export async function loadConversation(id: string): Promise<ConversationData | n
       messages: record.messages,
       pages: record.pages ?? [],
       digests: record.digests ?? {},
+      sentImages: record.sentImages ?? [],
     }
   } catch {
     return null
   }
 }
 
-export async function saveConversation(id: string, messages: ChatMessage[]): Promise<void> {
-  const db = getDb()
-  if (!db || messages.length === 0) return
-  try {
-    const existing = await db.conversations.get(id)
-    const now = Date.now()
-    const title = existing?.title || titleFromMessages(messages)
-    await db.conversations.put({
-      ...(existing ?? {}),
-      id,
-      title,
-      messages,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    })
-  } catch {
-    // The chat stays usable in memory.
-  }
+export function saveConversation(id: string, messages: ChatMessage[]): Promise<void> {
+  // Serialised per conversation: two overlapping read-modify-write puts would
+  // otherwise drop each other's fields (the later put wins with the stale
+  // record it read).
+  return enqueueWrite(id, async () => {
+    const db = getDb()
+    if (!db || messages.length === 0) return
+    try {
+      const existing = await db.conversations.get(id)
+      const now = Date.now()
+      const title = existing?.title || titleFromMessages(messages)
+      await db.conversations.put({
+        ...(existing ?? {}),
+        id,
+        title,
+        messages,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      })
+    } catch {
+      // The chat stays usable in memory.
+    }
+  })
 }
 
-/** Merge pages/digests without touching messages or title. */
-export async function updateConversation(
+/**
+ * Append one message to the stored conversation. The record is read inside
+ * the write queue, so a message saved while the reader is on another chat —
+ * or two messages saved in the same tick — can never overwrite each other.
+ */
+export function appendMessageToConversation(id: string, message: ChatMessage): Promise<void> {
+  return enqueueWrite(id, async () => {
+    const db = getDb()
+    if (!db) return
+    try {
+      const existing = await db.conversations.get(id)
+      const messages = [...(existing?.messages ?? []), message]
+      const now = Date.now()
+      await db.conversations.put({
+        ...(existing ?? {}),
+        id,
+        title: existing?.title || titleFromMessages(messages),
+        messages,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      })
+    } catch {
+      // The chat stays usable in memory.
+    }
+  })
+}
+
+/** Resolves once every write queued for this conversation has settled. */
+export function drainConversationWrites(id: string): Promise<void> {
+  return enqueueWrite(id, async () => {})
+}
+
+/** Merge pages/digests/sentImages without touching messages or title. */
+export function updateConversation(
   id: string,
-  patch: { pages?: ConversationPageRecord[]; digests?: Record<string, string> },
+  patch: {
+    pages?: ConversationPageRecord[]
+    digests?: Record<string, string>
+    sentImages?: string[]
+  },
 ): Promise<void> {
-  const db = getDb()
-  if (!db) return
-  try {
-    const existing = await db.conversations.get(id)
-    const now = Date.now()
-    await db.conversations.put({
-      id,
-      title: existing?.title ?? '',
-      messages: existing?.messages ?? [],
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      pages: patch.pages ?? existing?.pages ?? [],
-      digests: patch.digests ?? existing?.digests ?? {},
-    })
-  } catch {
-    // Ignore: the attachment still works for this session.
-  }
+  return enqueueWrite(id, async () => {
+    const db = getDb()
+    if (!db) return
+    try {
+      const existing = await db.conversations.get(id)
+      const now = Date.now()
+      await db.conversations.put({
+        id,
+        title: existing?.title ?? '',
+        messages: existing?.messages ?? [],
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+        pages: patch.pages ?? existing?.pages ?? [],
+        digests: patch.digests ?? existing?.digests ?? {},
+        sentImages: patch.sentImages ?? existing?.sentImages ?? [],
+      })
+    } catch {
+      // Ignore: the attachment still works for this session.
+    }
+  })
 }
 
-export async function deleteConversation(id: string): Promise<void> {
-  const db = getDb()
-  if (!db) return
-  try {
-    await db.conversations.delete(id)
-  } catch {
-    // Ignore.
-  }
+export function deleteConversation(id: string): Promise<void> {
+  // Queued with the saves: a delete that runs while a save is still in
+  // flight would let the save resurrect the record right after the delete.
+  return enqueueWrite(id, async () => {
+    const db = getDb()
+    if (!db) return
+    try {
+      await db.conversations.delete(id)
+    } catch {
+      // Ignore.
+    }
+  })
 }
 
 export function createConversationId(): string {
@@ -157,7 +209,7 @@ export async function ensureConversation(): Promise<ConversationData | null> {
       digests: {},
     }
     await db.conversations.put(record)
-    return { ...summarize(record), messages: record.messages, pages: [], digests: {} }
+    return { ...summarize(record), messages: record.messages, pages: [], digests: {}, sentImages: record.sentImages ?? [] }
   } catch {
     return null
   }

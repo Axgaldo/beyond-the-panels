@@ -32,12 +32,13 @@ import { AskMessageView } from '@/watcher/components/AskMessage'
 import type { ChatMessage } from '@/watcher/chatTypes'
 import { questionNeedsVision } from '@/watcher/vision'
 import {
+  appendMessageToConversation,
   createConversationId,
   deleteConversation,
+  drainConversationWrites,
   ensureConversation,
   listConversations,
   loadConversation,
-  saveConversation,
   updateConversation,
   type ConversationPageRecord,
   type ConversationSummary,
@@ -127,6 +128,11 @@ export default function WatcherPage() {
   const pagesRef = useRef<PageItem[]>([])
   const digestsRef = useRef<Record<string, string>>({})
   const lastSentImageRef = useRef<Set<string>>(new Set())
+  // Single source of truth for the active conversation id. A ref is readable
+  // synchronously, so two lookups in the same tick cannot mint different ids
+  // (the cause of the old ghost "Sin título" records); the state copy below
+  // only feeds rendering.
+  const conversationIdRef = useRef('')
   const threadRef = useRef<HTMLDivElement | null>(null)
   const bootstrappedRef = useRef(false)
   const userTouchedRef = useRef(false)
@@ -158,9 +164,15 @@ export default function WatcherPage() {
     setViewerOpen(false)
   }
 
+  const activateConversation = (id: string) => {
+    conversationIdRef.current = id
+    setConversationId(id)
+  }
+
   const currentConversationId = (): string => {
-    if (conversationId) return conversationId
+    if (conversationIdRef.current) return conversationIdRef.current
     const id = createConversationId()
+    conversationIdRef.current = id
     setConversationId(id)
     return id
   }
@@ -212,12 +224,14 @@ export default function WatcherPage() {
     messages: ChatMessage[]
     pages: ConversationPageRecord[]
     digests: Record<string, string>
+    sentImages: string[]
   }) => {
     resetPages()
     setTranslationOpen(false)
     setMessages(data.messages)
-    setConversationId(data.id)
+    activateConversation(data.id)
     digestsRef.current = { ...data.digests }
+    lastSentImageRef.current = new Set(data.sentImages)
     const restored = await restorePages(data.pages)
     pagesRef.current = restored
     setPages(restored)
@@ -247,7 +261,7 @@ export default function WatcherPage() {
       if (found) {
         await applyConversation(found)
       } else {
-        setConversationId(createConversationId())
+        activateConversation(createConversationId())
       }
       const list = await listConversations()
       if (!cancelled) setConversations(list)
@@ -336,9 +350,12 @@ export default function WatcherPage() {
       const nextDigests = { ...digestsRef.current }
       delete nextDigests[page.imageId]
       digestsRef.current = nextDigests
+      const nextSentImages = [...lastSentImageRef.current].filter((imageId) => imageId !== page.imageId)
+      lastSentImageRef.current = new Set(nextSentImages)
       void updateConversation(currentConversationId(), {
         pages: remaining.map((item) => ({ imageId: item.imageId, createdAt: Date.now() })),
         digests: nextDigests,
+        sentImages: nextSentImages,
       })
     }
     if (activeKey === key) {
@@ -352,7 +369,11 @@ export default function WatcherPage() {
     const nextDigests = { ...digestsRef.current }
     delete nextDigests[page.imageId]
     digestsRef.current = nextDigests
-    void updateConversation(currentConversationId(), { digests: nextDigests })
+    const nextSentImages = [...lastSentImageRef.current]
+    void updateConversation(currentConversationId(), {
+      digests: nextDigests,
+      sentImages: nextSentImages,
+    })
     notify(t('watcher.rescanHint'))
   }
 
@@ -431,15 +452,16 @@ export default function WatcherPage() {
 
   const translationText = activePage?.result ? summarizeTranslation(activePage.result) : undefined
 
-  const appendMessage = (message: ChatMessage) => {
-    setMessages((current) => {
-      const next = [...current, message]
-      const id = conversationId || createConversationId()
-      if (!conversationId) setConversationId(id)
-      void saveConversation(id, next).then(async () => {
-        setConversations(await listConversations())
-      })
-      return next
+  /**
+   * Append to the visible thread and persist the message. The id comes from
+   * the caller (the conversation where the question was asked); the stored
+   * record is read inside the write queue, so nothing is lost even when the
+   * reader switches chats mid-flight or two appends land in the same tick.
+   */
+  const appendMessage = (message: ChatMessage, id: string = currentConversationId()) => {
+    setMessages((current) => [...current, message])
+    void appendMessageToConversation(id, message).then(async () => {
+      setConversations(await listConversations())
     })
   }
 
@@ -454,8 +476,16 @@ export default function WatcherPage() {
       session ?? ensureSession(defaultReveal, t('reading.unnamed'))
     const page = activePage
     const pageMessages = visibleMessages
+    // Everything below belongs to the conversation where the question is
+    // asked. If the reader switches chats while the Watcher thinks, the
+    // answer is parked in that conversation instead of leaking into the
+    // thread currently on screen.
+    const askConversationId = currentConversationId()
+    const askDigests = { ...digestsRef.current }
+    const askSentImages = new Set(lastSentImageRef.current)
+    const stillAsking = () => conversationIdRef.current === askConversationId
     const needsVision = Boolean(page) && (!page.result || questionNeedsVision(question))
-    const includeImage = Boolean(page) && needsVision && !lastSentImageRef.current.has(page.imageId)
+    const includeImage = Boolean(page) && needsVision && !askSentImages.has(page.imageId)
     const digest = page ? digestsRef.current[page.imageId] : undefined
     const requestTranslation =
       includeImage && translationText
@@ -481,7 +511,7 @@ export default function WatcherPage() {
       translation: includeImage ? page?.result : undefined,
     }
     setInput('')
-    appendMessage(userMessage)
+    appendMessage(userMessage, askConversationId)
     setThinking(true)
 
     if (localGate.decision !== 'answer') {
@@ -494,6 +524,7 @@ export default function WatcherPage() {
           imageId: page?.imageId,
           gate: localGate,
         },
+        askConversationId,
       )
       setThinking(false)
       sendingRef.current = false
@@ -516,29 +547,38 @@ export default function WatcherPage() {
       })
 
       if (response.usage.neurons > 0) recordUsage(response.usage)
-      if (includeImage && response.gate.decision === 'answer') {
-        if (page) lastSentImageRef.current.add(page.imageId)
+
+      const answerMessage: ChatMessage = {
+        id: newMessageId(),
+        role: 'watcher',
+        text: response.answer.answer,
+        createdAt: Date.now(),
+        imageId: page?.imageId,
+        answer: response.answer,
+        gate: response.gate,
+        neurons: response.usage.neurons,
+      }
+      if (stillAsking()) {
+        appendMessage(answerMessage, askConversationId)
+      } else {
+        void appendMessageToConversation(askConversationId, answerMessage).then(async () => {
+          setConversations(await listConversations())
+        })
+        notify(t('watcher.answerParked'))
       }
 
-      appendMessage(
-        {
-          id: newMessageId(),
-          role: 'watcher',
-          text: response.answer.answer,
-          createdAt: Date.now(),
-          imageId: page?.imageId,
-          answer: response.answer,
-          gate: response.gate,
-          neurons: response.usage.neurons,
-        },
-      )
+      if (includeImage && response.gate.decision === 'answer' && page) {
+        askSentImages.add(page.imageId)
+        void updateConversation(askConversationId, { sentImages: [...askSentImages] })
+        if (stillAsking()) lastSentImageRef.current = new Set(askSentImages)
+      }
 
       if (response.gate.decision === 'answer' && response.answer.answer) {
         const nextDigest = digestFromAnswer(response.answer, translationText)
         if (nextDigest && page) {
-          const nextDigests = { ...digestsRef.current, [page.imageId]: nextDigest }
-          digestsRef.current = nextDigests
-          void updateConversation(currentConversationId(), { digests: nextDigests })
+          const nextDigests = { ...askDigests, [page.imageId]: nextDigest }
+          if (stillAsking()) digestsRef.current = nextDigests
+          void updateConversation(askConversationId, { digests: nextDigests })
         }
       }
       console.info('[watcher] ask timing', {
@@ -548,17 +588,22 @@ export default function WatcherPage() {
         usedImage: response.meta.usedImage,
       })
     } catch (error) {
-      appendMessage(
-        {
-          id: newMessageId(),
-          role: 'watcher',
-          text: t(watcherErrorKey(error)),
-          createdAt: Date.now(),
-          imageId: page?.imageId,
-          error: true,
-          errorCode: error instanceof WatcherApiError ? error.code : undefined,
-        },
-      )
+      const errorMessage: ChatMessage = {
+        id: newMessageId(),
+        role: 'watcher',
+        text: t(watcherErrorKey(error)),
+        createdAt: Date.now(),
+        imageId: page?.imageId,
+        error: true,
+        errorCode: error instanceof WatcherApiError ? error.code : undefined,
+      }
+      if (stillAsking()) {
+        appendMessage(errorMessage, askConversationId)
+      } else {
+        void appendMessageToConversation(askConversationId, errorMessage).then(async () => {
+          setConversations(await listConversations())
+        })
+      }
     } finally {
       setThinking(false)
       sendingRef.current = false
@@ -579,14 +624,16 @@ export default function WatcherPage() {
     resetPages()
     setTranslationOpen(false)
     setMessages([])
-    setConversationId(createConversationId())
+    activateConversation(createConversationId())
     setHistoryOpen(false)
   }
 
   const openConversation = async (id: string) => {
     userTouchedRef.current = true
     setHistoryOpen(false)
-    if (id === conversationId) return
+    if (id === conversationIdRef.current) return
+    // Let any in-flight writes for that conversation settle before reading.
+    await drainConversationWrites(id)
     const data = await loadConversation(id)
     if (!data) return
     await applyConversation(data)
@@ -596,8 +643,9 @@ export default function WatcherPage() {
     await deleteConversation(id)
     const rest = await listConversations()
     setConversations(rest)
-    if (id !== conversationId) return
+    if (id !== conversationIdRef.current) return
     if (rest[0]) {
+      await drainConversationWrites(rest[0].id)
       const data = await loadConversation(rest[0].id)
       if (data) {
         await applyConversation(data)
