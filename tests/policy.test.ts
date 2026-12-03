@@ -16,6 +16,7 @@ import { estimateNeurons, MODEL_PRICING } from '../shared/pricing'
 import { normalizeTranslation } from '../worker/src/translate'
 import { validateImage } from '../worker/src/images'
 import { AMBIENCE_LAYERS, AUDIO_PRESETS, MUSIC_CATEGORIES, MUSIC_TRACKS } from '../src/audio/catalog'
+import { fallbackDeletedTrack, listAudioPresets, resolveAudioPreset } from '../src/audio/presetMix'
 import { es } from '../src/i18n/messages/es'
 import { enqueueWrite } from '../src/watcher/writeQueue'
 import { questionNeedsVision } from '../src/watcher/vision'
@@ -403,7 +404,7 @@ describe('audio catalogue', () => {
     const musicIds = new Set(MUSIC_TRACKS.map((track) => track.id))
     const layerIds = new Set(AMBIENCE_LAYERS.map((layer) => layer.id))
     for (const preset of AUDIO_PRESETS) {
-      expect(musicIds.has(preset.musicId)).toBe(true)
+      expect(preset.musicId && musicIds.has(preset.musicId)).toBe(true)
       for (const layer of preset.ambience) expect(layerIds.has(layer.id)).toBe(true)
     }
   })
@@ -412,6 +413,36 @@ describe('audio catalogue', () => {
     expect(new Set(MUSIC_TRACKS.map((track) => track.category))).toEqual(new Set(MUSIC_CATEGORIES))
     expect(AMBIENCE_LAYERS).toHaveLength(6)
     expect(AUDIO_PRESETS.length).toBeGreaterThanOrEqual(6)
+  })
+
+  it('lets a personal preset override any included track without duplicating assets', () => {
+    const personalTrackId = 'local-audio:reader-track'
+    const customPreset = {
+      ...AUDIO_PRESETS[0],
+      id: 'custom-night-reading',
+      name: 'Lectura nocturna',
+      musicId: personalTrackId,
+    }
+    const override = {
+      ...AUDIO_PRESETS[1],
+      musicId: personalTrackId,
+    }
+    const presets = listAudioPresets([customPreset], { [override.id]: override })
+
+    expect(presets.find((preset) => preset.id === override.id)?.musicId).toBe(personalTrackId)
+    expect(resolveAudioPreset(customPreset.id, [customPreset], {})).toEqual(customPreset)
+    expect(presets).toHaveLength(AUDIO_PRESETS.length + 1)
+  })
+
+  it('repairs deleted personal-track references to a safe default', () => {
+    const defaultPreset = AUDIO_PRESETS[0]
+    const editedDefault = { ...defaultPreset, musicId: 'local-audio:gone' }
+    const custom = { ...defaultPreset, id: 'custom-one', musicId: 'local-audio:gone' }
+    const deleted = new Set(['local-audio:gone'])
+
+    expect(fallbackDeletedTrack(editedDefault, deleted).musicId).toBe(defaultPreset.musicId)
+    expect(fallbackDeletedTrack(custom, deleted).musicId).toBeNull()
+    expect(fallbackDeletedTrack(defaultPreset, deleted)).toEqual(defaultPreset)
   })
 })
 

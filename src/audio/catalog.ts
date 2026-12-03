@@ -1,10 +1,6 @@
 /**
- * Audio catalogue. Files are intentionally NOT bundled yet: drop licensed
- * tracks into `public/audio/music` and `public/audio/ambience`, or assign
- * local files from the app (stored in IndexedDB).
- *
- * Slots are keyed by stable ids so a file can be added later without touching
- * the rest of the app.
+ * Public audio catalogue. Personal files are stored separately in IndexedDB
+ * and can be selected by any saved preset without being uploaded or bundled.
  */
 
 export const MUSIC_CATEGORIES = [
@@ -48,10 +44,12 @@ export const MUSIC_CATEGORY_COLORS: Record<MusicCategory, string> = {
 
 export interface AudioPreset {
   id: string
-  nameKey: `audio.preset.${string}`
-  descriptionKey: `audio.preset.${string}.desc`
-  musicId: string
+  name: string
+  description: string
+  musicId: string | null
   ambience: Array<{ id: string; volume: number }>
+  /** Optional original scene art; otherwise the first ambience layer is used. */
+  image?: string
 }
 
 export const MUSIC_TRACKS: readonly MusicTrack[] = [
@@ -201,8 +199,8 @@ export const AMBIENCE_LAYERS: readonly AmbienceLayer[] = [
 export const AUDIO_PRESETS: readonly AudioPreset[] = [
   {
     id: 'council',
-    nameKey: 'audio.preset.council',
-    descriptionKey: 'audio.preset.council.desc',
+    name: 'Consejo de mundos',
+    description: 'Drama, espacio exterior y viento.',
     musicId: 'drama-weight-of-worlds',
     ambience: [
       { id: 'ambience-space', volume: 0.5 },
@@ -211,8 +209,8 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
   },
   {
     id: 'storm',
-    nameKey: 'audio.preset.storm',
-    descriptionKey: 'audio.preset.storm.desc',
+    name: 'Tormenta en el confín',
+    description: 'Tensión, lluvia y viento lejano.',
     musicId: 'tension-unseen-pressure',
     ambience: [
       { id: 'ambience-rain', volume: 0.6 },
@@ -221,8 +219,8 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
   },
   {
     id: 'campfire',
-    nameKey: 'audio.preset.campfire',
-    descriptionKey: 'audio.preset.campfire.desc',
+    name: 'Interludio junto al fuego',
+    description: 'Fuego cálido entre árboles.',
     musicId: 'comedy-cosmic-mishap',
     ambience: [
       { id: 'ambience-fire', volume: 0.6 },
@@ -231,8 +229,8 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
   },
   {
     id: 'ascent',
-    nameKey: 'audio.preset.ascent',
-    descriptionKey: 'audio.preset.ascent.desc',
+    name: 'Ascensión',
+    description: 'Épico, viento y espacio.',
     musicId: 'epic-ascent-beyond',
     ambience: [
       { id: 'ambience-wind', volume: 0.4 },
@@ -241,8 +239,8 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
   },
   {
     id: 'investigation',
-    nameKey: 'audio.preset.investigation',
-    descriptionKey: 'audio.preset.investigation.desc',
+    name: 'La investigación silenciosa',
+    description: 'Misterio, ciudad y lluvia.',
     musicId: 'mystery-glass-nebula',
     ambience: [
       { id: 'ambience-city', volume: 0.45 },
@@ -251,8 +249,8 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
   },
   {
     id: 'frontier',
-    nameKey: 'audio.preset.frontier',
-    descriptionKey: 'audio.preset.frontier.desc',
+    name: 'Frontera lejana',
+    description: 'Aventura, bosque y viento.',
     musicId: 'adventure-vector-prime',
     ambience: [
       { id: 'ambience-forest', volume: 0.45 },

@@ -20,7 +20,7 @@ import { watcherErrorKey } from '@/watcher/errors'
 import { clearImages, countImages, imageStorageBytes } from '@/watcher/image'
 import { useSessionStore } from '@/store/sessions'
 import { clearTranslations, countTranslations } from '@/watcher/translationCache'
-import { getAudioStorageSize, listAudioAssets } from '@/audio/localLibrary'
+import { getAudioStorageSize, listAudioAssets, listPersonalAudioTracks } from '@/audio/localLibrary'
 import { useAudioStore } from '@/audio/store'
 import { AudioLibraryModal } from '@/audio/AudioLibrary'
 import { clearAllLocalData, isStorageAvailable } from '@/lib/db'
@@ -69,6 +69,7 @@ export default function SettingsPage() {
   const muted = useAudioStore((state) => state.muted)
   const setMasterVolume = useAudioStore((state) => state.setMasterVolume)
   const setMuted = useAudioStore((state) => state.setMuted)
+  const forgetLocalAudio = useAudioStore((state) => state.forgetLocalAudio)
   const stopAll = useAudioStore((state) => state.stopAll)
   const refreshLibrary = useAudioStore((state) => state.refreshLibrary)
 
@@ -88,17 +89,18 @@ export default function SettingsPage() {
   } | null>(null)
 
   const refreshStats = async () => {
-    const [images, imageBytes, translations, audio] = await Promise.all([
+    const [images, imageBytes, translations, audio, personalTracks] = await Promise.all([
       countImages(),
       imageStorageBytes(),
       countTranslations(),
       listAudioAssets(),
+      listPersonalAudioTracks(),
     ])
     setStats({
       images,
       imageBytes,
       translations,
-      audio: audio.length,
+      audio: audio.length + personalTracks.length,
       audioBytes: await getAudioStorageSize(),
     })
   }
@@ -274,6 +276,7 @@ export default function SettingsPage() {
                     const { clearAudioAssets } = await import('@/audio/localLibrary')
                     stopAll()
                     await clearAudioAssets()
+                    forgetLocalAudio()
                     await refreshLibrary()
                     await refreshStats()
                     setPending(null)

@@ -2,7 +2,7 @@
 
 > Read this before touching the code. It is the working memory of the project:
 > architecture, decisions, status, limitations and the constraints that must not
-> be broken. Last updated: 2026-12-02 (evening audit — see §18).
+> be broken. Last updated: 2026-12-03 (Sound redesign — see §19).
 
 ## 1. What this is
 
@@ -77,24 +77,27 @@ reader's way.
 - Models are routed by input: **Llama 4 Scout** for anything with an image,
   **Mistral Small 3.1** for text. Translation runs Scout for OCR and a cheap
   Mistral pass for natural language. A warm-up call fires when the Watcher mounts.
-- Sound Dimension is player-first: a single now-playing/mixer card, six large
-  ambience panels with original vector art, compact presets and a separate mixer
-  sheet. Audio is bundled and complete: 12 music tracks and 6 ambience layers
-  (Pixabay + Treblo), compressed to 160/128 kbps and credited in
-  `public/audio/CREDITS.md`; a slot still shows Demo if its file is missing or
-  fails to load.
+- Sound Dimension is a **preset-first reading companion**: a responsive gallery
+  of one-tap scene cards, a compact now-playing strip and a separate mixer.
+  Readers can edit the six included presets, create personal presets and choose
+  any included or personally imported music track for each one. The app bundles
+  12 music tracks and 6 ambience layers; personal tracks and presets stay local
+  to that browser/device and are never uploaded.
 - Audio: complete engine/UI. All 18 slots are committed (~55 MB total);
-  `audio-working/` keeps the uncompressed originals and the unused candidates
-  (gitignored).
+  `audio-working/` and `audio-raw/` keep the uncompressed originals and unused
+  candidates (gitignored). They are not automatically available in the public
+  app: users can batch-import their own files into the local library. Public
+  additions still require a licence/redistribution review and credits.
 - Translation cache: implemented (image + target language).
 - Spoiler policy: implemented in shared code, enforced in Worker and mirrored in
-  the client for immediate feedback; 35 unit tests pass.
+  the client for immediate feedback; the full suite has 51 unit tests.
 - Documentation: this file + `README.md` + `public/audio/README.md` +
-  `docs/MUSIC_PIPELINE.md` + `docs/MUSIC_PROMPTS.md`.
-- Music strategy: documented but **not decided/implemented**. No AI music has been
-  generated. OpenCode Go exposes chat/image models only; audio requires a
-  specialised service, a composer or a licensed library. Personal Marvel tracks
-  remain local-only.
+  `docs/MUSIC_PIPELINE.md` + `docs/MUSIC_PROMPTS.md` +
+  `docs/SOUND_REDESIGN.md`.
+- Music strategy: implemented as a mixed public catalogue of credited Pixabay
+  recordings and original Treblo tracks; no runtime music generation. Verify
+  provider terms before publishing additional generated tracks. Personal Marvel
+  recordings remain local-only.
 - **Pending Watcher v2 (2026-12-02):** `docs/WATCHER_V2.md` diagnoses the model,
   prompt and session problems reported by the owner (label echo, no general
   knowledge, photo-mandatory flow, chat tied to a page, slow first answer). The
@@ -236,20 +239,21 @@ never unmount or recreate the engine.
   stream instead of being fully decoded; volume ramps run on a 40 ms interval.
 - Effective volume = layer gain × master × mute. The UI mirrors gains via
   `snapshot()`. All engine mutations emit to the Zustand store.
-- **Mixer sheet:** the single quick-control surface (`MixerSheet`) is opened from
-  the Sound hero or the floating Now Playing bar. It contains master/music volume,
-  all six ambience layers, library access and stop-all. There is no sidebar.
-- **Ambience tiles:** the Sound page renders six large, colour-coded image panels.
-  Each layer has a dedicated original WebP background (`public/images/ambience`),
-  an accent colour, a large on/off control and its own volume slider.
+- **Preset-first Sound page:** `SoundPage` shows a visual, one-tap preset gallery,
+  a compact now-playing strip and links to the reusable local track library and
+  advanced controls. Its responsive cards reuse the original WebP ambience art.
+- **Mixer sheet:** detailed master/music/layer volumes, layer toggles, library
+  access and stop-all live in `MixerSheet`, opened from Sound or the floating
+  Now Playing bar. Sliders are not repeated across the main Sound page.
 - Autoplay rejection (`NotAllowedError`) is **not** treated as a missing asset;
   it leaves the track paused so a later user gesture can resume.
-- Sources resolve as: local IndexedDB file (blob URL) → bundled `public/audio`
-  path. Missing files are surfaced via HEAD probes and playback errors.
-- Persistence: selected music, layer volumes, master volume and mute are in
-  `localStorage` (`btp.audio`). Playback does **not** auto-resume after reload
-  (browser policy); a resume card appears. Navigating between routes keeps
-  playback.
+- Music sources resolve as: local per-slot replacement (`audioAssets`) →
+  reusable personal audio (`localAudioTracks`) → bundled `public/audio` path.
+  Missing bundled files are surfaced via HEAD probes and playback errors.
+- Persistence: selected music, layer volumes, master volume, mute, preset
+  overrides and personal presets are in `localStorage` (`btp.audio`); personal
+  audio blobs are in IndexedDB. Playback does **not** auto-resume after reload
+  (browser policy); a resume card appears. Navigating between routes keeps audio.
 - `stopAll` clears the saved mix and stops every element.
 
 ### 6.2 Watcher request flow
@@ -460,17 +464,23 @@ To point the frontend at the Worker:
 
 ## 10. Audio assets
 
-No audio is committed. There are two supported paths:
+The public app bundles 12 music tracks and 6 ambience loops. There are two local
+paths in **Sound Dimension → Mis pistas** (also available from Settings):
 
-1. **In-app local library** (current default): Sound Dimension → Set up audio, or
-   Settings → Manage audio files. Each of 12 music + 6 ambience slots accepts an
-   MP3/OGG/M4A/AAC/WAV/WebM under 30 MB, stored in IndexedDB and never uploaded.
-2. **Bundled files**: put licensed files at the paths listed in
-   `public/audio/README.md` and `src/audio/catalog.ts`. The `.gitignore` excludes
-   audio extensions under `public/audio` by default (remove/force-add when the
-   final licensed set is ready). Record licences/credits in that README.
+1. **Reusable personal tracks:** batch-import MP3/OGG/M4A/AAC/WAV/WebM files under
+   30 MB each into `localAudioTracks`. Select them in any number of presets.
+2. **Slot replacement:** replace one bundled music/layer slot through the
+   advanced section; records remain in the legacy `audioAssets` table.
 
-Do not generate music with AI. Do not remove the licensing requirement.
+Both local paths stay in IndexedDB on that browser/device and are never uploaded.
+User presets/overrides live in `btp.audio` local storage. To publish a new file,
+confirm redistribution rights, add it at the path in `src/audio/catalog.ts`, and
+record its licence/source/credit in `public/audio/CREDITS.md`. `.gitignore`
+ignores newly added audio files by default, so only force-add reviewed assets.
+
+AI-generated tracks are allowed under the owner-approved Treblo decision, but
+verify that the plan permits redistribution before publishing. Do not imitate
+named artists or protected themes; personal Marvel tracks remain local-only.
 
 ## 11. Conventions
 
@@ -493,8 +503,8 @@ Do not generate music with AI. Do not remove the licensing requirement.
   Settings is a single header icon; the neuron counter lives in Settings → Usage,
   not in the header. Do not reintroduce the 248px sidebar, separate Quick/Ask tabs
   or usage chip.
-- **Layout:** mobile first. One player-first Sound layout; controls in the mixer
-  bottom sheet or modals; no dashboard of stats. The Watcher is one workspace:
+- **Layout:** mobile first. Sound is preset-first; detailed controls live in the
+  mixer sheet or preset editor; no dashboard of stats. The Watcher is one workspace:
   page first, then Translate/Ask on the same page.
 - **Demo honesty:** a slot with no audio shows a Demo chip and opens the audio
   library instead of pretending to play. The page-level Demo banner only appears
@@ -502,6 +512,10 @@ Do not generate music with AI. Do not remove the licensing requirement.
 - **Original art only:** ambience backgrounds are generated vector art in
   `public/images/ambience` via `npm run art`. Never add Marvel artwork, character
   art, logos or copied UI assets.
+- **Personal audio:** user-imported tracks are stored in the separate
+  `localAudioTracks` IndexedDB table; they may be referenced by multiple presets
+  but never uploaded, synced, precached or bundled automatically. `audioAssets`
+  remains the legacy per-catalogue-slot replacement table.
 - **Watcher:** keep the cosmic multiverse cues (eye sigil, indigo, pink) while the
   rest of the app stays quiet; translations and chat use speech-bubble language.
 - Use `notify()` for short feedback; avoid blocking alerts. Destructive actions
@@ -511,16 +525,17 @@ Do not generate music with AI. Do not remove the licensing requirement.
 
 ## 12. Tests & manual verification done
 
-Automated (`npm test`, 35 tests): future-spoiler gates (EN/ES), vague
+Automated (`npm test`, 51 tests): future-spoiler gates (EN/ES), vague
 “about to happen” gate, context/progress gate, page-only gate, digest acceptance,
 output redaction, future-tease redaction with observation fallback, identification
 removal, malformed model output, labelled-prose parsing, future follow-up
 filtering, glossary consistency, session sanitisation, translation normalisation,
-image signature validation, catalogue integrity, EN/ES key parity, pricing math.
+image signature validation, catalogue integrity, audio preset override/list
+resolution and deleted-local-track fallback, i18n copy checks and pricing math.
 
 Manual runtime checks (local browser):
-- App shell, compact home, player-first Sound and unified Watcher at mobile 390,
-  tablet and desktop widths; no horizontal overflow on the main routes.
+- App shell, compact home, player-first Sound (before §19) and unified Watcher at
+  mobile 390, tablet and desktop widths; no horizontal overflow on the main routes.
 - Audio: assigned local WAV files previously to verify playback, gain ramping,
   persisted mix, resume banner and playback across route navigation. With the
   current set of local files the tracks decode and play; empty slots keep the Demo
@@ -532,6 +547,9 @@ Manual runtime checks (local browser):
   - next follow-up: no image, page digest present.
 - Translation cache hit returns the saved result with no new request.
 - Reading session, Settings, Usage and audio library still render and work.
+- Sound redesign desktop preview: preset gallery rendered at 945×860 with two
+  columns and no horizontal overflow or console errors. This was a local dev
+  visual spot-check, not mobile or real-device QA.
 - `wrangler deploy` and `/v1/health` succeed on the live Worker.
 
 Performance measurements (2026-12-01, live model):
@@ -558,21 +576,21 @@ global rate-limit behaviour.
 
 Priority order:
 
-1. Spanish-only conversion, always-Spanish answers, the mojibake fix and the
-   Spanish guard strings (§18.6 items 1–2). The `docs/WATCHER_V2.md` decisions
-   (model routing, Contexto default, Reading removal) are settled and shipped;
-   the old items below are unchanged.
-2. Sound page: the mechanics are accepted but the layout must become more direct
-   and player-first, with the music controls not buried at the bottom. Deferred by
-   the owner to the next iteration (2026-12-02).
+1. Spanish-only UI, always-Spanish answers, mojibake fix and Spanish guard
+   strings are complete and live (§18.6 items 1–2). The `docs/WATCHER_V2.md`
+   decisions (model routing, Contexto default, Reading removal) are settled.
+2. Verify the new preset-first Sound experience on real Android and iOS devices:
+   touch layout, first-gesture playback, safe areas and rapid preset changes.
+   The visual pass and local preset editor are implemented; device QA remains.
 3. Push the pending local commits (unified Watcher, UI simplification, README/app
    links, bundled audio) with GitHub Desktop so Pages serves the latest frontend;
    the Worker is already live with the compact translation prompt and reuse logic.
 4. Model routing is live (Scout for images, Mistral for text). Keep the payload
    adapter intact: Scout/Mistral need content parts. If quality disappoints on
    real pages, revisit the benchmark before adding a provider.
-5. Tune preset gains now that real tracks exist, and check the mix under dialogue
-   (a voice-over page) before calling the soundscape done.
+5. Audit the unbundled downloaded candidates in `audio-working/` and `audio-raw/`
+   for quality, loop suitability and redistribution rights before adding any to
+   the public catalogue. Keep personal/Marvel recordings local.
 6. If perceived speed is still a problem, prototype streaming with a tolerant
    incremental JSON parser behind a flag; do not replace the reliable structured
    path without measuring completion quality.
@@ -620,6 +638,9 @@ Priority order:
   missing or fails to load.
 - Ambience backgrounds are original vector/WebP illustrations, not photographic
   art; they are intentionally abstract and character-free.
+- Personal tracks and saved presets are local to one browser profile/device;
+  there is no account or cloud sync. Clearing local audio removes the files and
+  repairs preset references to deleted local tracks.
 - PWA offline covers the shell, not AI requests or uncached audio.
 - Some copy pluralisation is literal (“1 pages observed”) — cosmetic.
 
@@ -661,8 +682,8 @@ Priority order:
   the library from 215 MB of downloads to ~48 MB bundled.
 - **Top nav + mobile bottom bar**: the old 248px sidebar consumed space and felt
   like a dashboard. Desktop uses a slim top bar; mobile uses four short tabs.
-- **Mixer as a bottom sheet**: keeps the Sound page focused on big ambience panels
-  and makes volume controls available from the persistent player.
+- **Mixer as a bottom sheet**: detailed volume controls stay out of the preset
+  gallery but remain available from the persistent player and Sound page.
 - **Original vector ambience art**: AI image generation was unavailable and stock
   Marvel-style art would be a rights problem, so the six scenes are generated by
   `scripts/generate-ambience-art.mjs` and committed as WebP.
@@ -826,8 +847,8 @@ is older until the owner pushes.
   chats”.
 - **Offline banner** (`PwaBanners.tsx`) is fixed at `top-16` and covers the page
   title when offline on mobile.
-- **Sound page redesign** (owner deferred, next iteration): player-first layout,
-  music controls not buried at the bottom.
+- **Sound page redesign:** resolved by the 2026-12-03 preset-first pass (§19);
+  real Android/iOS device QA is still pending.
 - **Watcher watermark** (eye sigil behind the thread) not implemented.
 - **No real-device pass** on iOS Safari (PWA install, keyboard, safe areas).
 - **Worker rate limits** are per isolate; the neuron usage is an estimate.
@@ -1014,8 +1035,9 @@ language, heuristics, write discipline and layout priority.
 
 ### 18.6 Priority order (supersedes §17.5)
 
-**Status (2026-12-02, night): items 1 and 2 are done, deployed and verified
-live.** Item 1 — Spanish-only UI with `es.ts` as the single dictionary (en.ts
+**Status (2026-12-02, night): items 1 and 2 were done, deployed and verified
+live. The Sound redesign has since been implemented in §19; real-device QA
+remains.** Item 1 — Spanish-only UI with `es.ts` as the single dictionary (en.ts
 and the EN/ES toggles deleted), "Responde siempre en español" in the Worker
 prompts, the mojibake regex fixed and extracted to `src/watcher/vision.ts`,
 Spanish guard prose, `basis: 'background'` rendered as "Conocimiento
@@ -1068,9 +1090,9 @@ dislikes it. Item 5 (polish) remains.
 4. **Guard tuning** (§17.1-E): no sentence redaction without an attached page
    or digest (keep the pre-inference gate), split answer patterns from
    question patterns, and add the "Uncle Ben died" test.
-5. **Polish:** replace Home's dead reading card with recent chats, Sound page
-   player-first pass, offline banner position, watermark, README audio copy,
-   chat rename, image cleanup on chat delete.
+5. **Polish (historical list; Sound work superseded by §19):** replace Home's
+   dead reading card with recent chats, offline banner position, Watcher watermark,
+   chat rename and image cleanup on chat delete.
 
 ### 18.7 Traps to add to §17.3
 
@@ -1094,5 +1116,33 @@ dislikes it. Item 5 (polish) remains.
   `main` and the page root. Any full-height page needs that wrapper to be
   `flex h-full min-h-0 flex-col`, or the flex height chain breaks at the
   first hop.
+
+## 19. Sound redesign handover (2026-12-03)
+
+The Sound page's preset-first redesign is implemented. Full change log, storage
+model, licence boundaries, verification commands and outstanding device QA are
+in [`docs/SOUND_REDESIGN.md`](docs/SOUND_REDESIGN.md).
+
+- Main screen: compact now-playing strip + responsive one-tap scene preset
+  gallery. Detailed volume sliders are in `MixerSheet`, not repeated on every
+  tile.
+- Presets: six built-ins are editable/restorable; readers can also create and
+  delete personal presets. Music, layer composition and layer volumes persist in
+  `btp.audio`; Zustand migration v1→v2 preserves old mix preferences.
+- Tracks: bundled catalogue stays at 12 music + 6 ambience files. Multiple
+  personal tracks can be batch-imported, stored once in Dexie v3's
+  `localAudioTracks`, and reused across presets. Existing `audioAssets` slot
+  replacement records remain intact. Neither personal track files nor presets
+  are uploaded or shared between devices.
+- Safety: no extra downloaded audio was bundled. `audio-working/` and
+  `audio-raw/` remain ignored candidate/source folders. Review licensing,
+  redistribution rights and loop quality before promoting a track into the
+  public catalogue.
+- Verified in this pass: typecheck, 51 unit tests and production build pass.
+  Real Android/iOS first-gesture, safe-area, touch and 320×568 visual checks
+  remain pending.
+- DeepSeek V4.1 Flash provided a static architecture review. Its concerns about
+  reusable track identity, migration, deletion fallback and rapid preset taps
+  informed this implementation; its iOS autoplay and device QA cautions remain.
 
 

@@ -1,416 +1,416 @@
-import { useState, type CSSProperties } from 'react'
+import { useMemo, useState } from 'react'
 import {
   AudioLines,
-  Building2,
-  CloudRain,
-  Flame,
+  Check,
+  ChevronRight,
   Library,
   Loader2,
+  Music2,
   Pause,
+  Pencil,
   Play,
+  Plus,
+  RotateCcw,
   SlidersHorizontal,
-  Sparkles,
-  Trees,
   Volume2,
-  Wind,
+  VolumeX,
+  X,
 } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { AudioSlider } from '@/components/AudioSlider'
+import { Modal } from '@/components/Modal'
 import { AudioLibraryModal } from '@/audio/AudioLibrary'
 import {
+  AMBIENCE_BY_ID,
   AMBIENCE_LAYERS,
   AUDIO_PRESETS,
   CROSSFADE_SECONDS,
   MUSIC_BY_ID,
-  MUSIC_CATEGORIES,
-  MUSIC_CATEGORY_COLORS,
   MUSIC_TRACKS,
   publicAssetUrl,
-  type MusicCategory,
+  type AudioPreset,
 } from '@/audio/catalog'
 import { useAudioStore } from '@/audio/store'
 import { useMixerSheet } from '@/audio/mixerStore'
+import { listAudioPresets } from '@/audio/presetMix'
+import { notify } from '@/store/toast'
 
-const LAYER_ICONS: Record<string, typeof CloudRain> = {
-  'ambience-rain': CloudRain,
-  'ambience-fire': Flame,
-  'ambience-wind': Wind,
-  'ambience-forest': Trees,
-  'ambience-city': Building2,
-  'ambience-space': Sparkles,
+function trackLabel(id: string | null, localTracks: Array<{ trackId: string; name: string }>): string | null {
+  if (!id) return null
+  return MUSIC_BY_ID.get(id)?.title ?? localTracks.find((track) => track.trackId === id)?.name ?? null
+}
+
+function newPresetId(): string {
+  return `custom-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
 }
 
 export default function SoundPage() {
   const { t, formatNumber } = useI18n()
-  const [category, setCategory] = useState<MusicCategory>('drama')
   const [libraryOpen, setLibraryOpen] = useState(false)
+  const [editingPreset, setEditingPreset] = useState<AudioPreset | null>(null)
+  const [isCreatingPreset, setIsCreatingPreset] = useState(false)
   const openMixer = useMixerSheet((state) => state.openMixer)
 
   const musicTrackId = useAudioStore((state) => state.musicTrackId)
   const musicStatus = useAudioStore((state) => state.musicStatus)
   const loadingTrackId = useAudioStore((state) => state.loadingTrackId)
-  const musicVolume = useAudioStore((state) => state.musicVolume)
   const masterVolume = useAudioStore((state) => state.masterVolume)
   const muted = useAudioStore((state) => state.muted)
-  const ambience = useAudioStore((state) => state.ambience)
   const activeAmbience = useAudioStore((state) => state.activeAmbience)
-  const missing = useAudioStore((state) => state.missing)
-  const localAssetIds = useAudioStore((state) => state.localAssetIds)
   const presetId = useAudioStore((state) => state.presetId)
-  const hasSavedMix = useAudioStore((state) => state.hasSavedMix)
+  const localTracks = useAudioStore((state) => state.localTracks)
+  const customPresets = useAudioStore((state) => state.customPresets)
+  const presetOverrides = useAudioStore((state) => state.presetOverrides)
   const toggleTrack = useAudioStore((state) => state.toggleTrack)
   const applyPreset = useAudioStore((state) => state.applyPreset)
-  const startAmbience = useAudioStore((state) => state.startAmbience)
-  const setAmbienceVolume = useAudioStore((state) => state.setAmbienceVolume)
-  const setMasterVolume = useAudioStore((state) => state.setMasterVolume)
-  const setMusicVolume = useAudioStore((state) => state.setMusicVolume)
   const setMuted = useAudioStore((state) => state.setMuted)
-  const resumeSaved = useAudioStore((state) => state.resumeSaved)
-  const dismissSaved = useAudioStore((state) => state.dismissSaved)
+  const savePreset = useAudioStore((state) => state.savePreset)
+  const removePreset = useAudioStore((state) => state.removePreset)
+  const resetPreset = useAudioStore((state) => state.resetPreset)
 
-  const tracks = MUSIC_TRACKS.filter((track) => track.category === category)
-  const currentTrack = musicTrackId ? MUSIC_BY_ID.get(musicTrackId) : undefined
-  const activeLayerCount = Object.values(activeAmbience).filter((volume) => volume > 0).length
-  const missingCount = Object.values(missing).filter(Boolean).length
-  const slotCount = Object.keys(missing).length
-  const demoMode = localAssetIds.length === 0 && missingCount > 0 && missingCount >= slotCount
-  const showResume = hasSavedMix && musicStatus === 'idle' && activeLayerCount === 0
+  const presets = useMemo(() => listAudioPresets(customPresets, presetOverrides), [customPresets, presetOverrides])
+  const activeLayers = Object.entries(activeAmbience).filter(([, volume]) => volume > 0.01)
+  const currentTrackName = trackLabel(musicTrackId, localTracks)
   const playing = musicStatus === 'playing'
-  const loading = Boolean(loadingTrackId) || musicStatus === 'loading'
+  const loading = musicStatus === 'loading' || Boolean(loadingTrackId)
+
+  const openCreatePreset = () => {
+    const ambience = Object.entries(activeAmbience)
+      .filter(([, volume]) => volume > 0.01)
+      .map(([id, volume]) => ({ id, volume }))
+    setEditingPreset({
+      id: newPresetId(),
+      name: '',
+      description: '',
+      musicId: musicTrackId,
+      ambience,
+    })
+    setIsCreatingPreset(true)
+  }
+
+  const openEditPreset = (preset: AudioPreset) => {
+    setEditingPreset({
+      ...preset,
+      ambience: preset.ambience.map((layer) => ({ ...layer })),
+    })
+    setIsCreatingPreset(false)
+  }
+
+  const updateEditingPreset = (update: Partial<AudioPreset>) => {
+    setEditingPreset((current) => current ? { ...current, ...update } : current)
+  }
+
+  const toggleEditingLayer = (id: string, checked: boolean) => {
+    setEditingPreset((current) => {
+      if (!current) return current
+      const currentVolume = current.ambience.find((layer) => layer.id === id)?.volume ?? 0
+      const ambience = checked
+        ? [...current.ambience.filter((layer) => layer.id !== id), { id, volume: currentVolume || 0.35 }]
+        : current.ambience.filter((layer) => layer.id !== id)
+      return { ...current, ambience }
+    })
+  }
+
+  const setEditingLayerVolume = (id: string, volume: number) => {
+    setEditingPreset((current) => current
+      ? {
+          ...current,
+          ambience: current.ambience.map((layer) => layer.id === id ? { ...layer, volume } : layer),
+        }
+      : current)
+  }
+
+  const commitPreset = () => {
+    if (!editingPreset || !editingPreset.name.trim()) return
+    savePreset({
+      ...editingPreset,
+      name: editingPreset.name.trim(),
+      description: editingPreset.description.trim(),
+      ambience: editingPreset.ambience.filter((layer) => layer.volume > 0.01),
+    })
+    notify(t('audio.presetSaved'), 'success')
+    setEditingPreset(null)
+    setIsCreatingPreset(false)
+  }
+
+  const getPresetImage = (preset: AudioPreset) => {
+    const layer = preset.ambience[0] ? AMBIENCE_BY_ID.get(preset.ambience[0].id) : undefined
+    return publicAssetUrl(preset.image ?? layer?.image ?? 'images/ambience/space.webp')
+  }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
-        <div>
-          <h1 className="mt-1.5 font-display text-[clamp(2rem,5vw,3rem)] text-star">
+    <div className="mx-auto max-w-6xl pb-5">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1 sm:mb-5">
+        <div className="min-w-0">
+          <h1 className="mt-1 font-display text-[clamp(2rem,5vw,3rem)] leading-none text-star">
             {t('sound.title')}
           </h1>
+          <p className="mt-1.5 max-w-xl text-[11px] leading-relaxed text-mist/55">{t('sound.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={openMixer}>
-            <SlidersHorizontal size={12} />
-            {t('sound.mixerHeading')}
-          </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setLibraryOpen(true)}>
-            <Library size={12} />
-            {t('audio.openLibrary')}
+            <Library size={13} />
+            <span className="hidden sm:inline">{t('audio.libraryTitle')}</span>
+            <span className="sm:hidden">{t('audio.myTracks')}</span>
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={openMixer}>
+            <SlidersHorizontal size={13} />
+            <span className="hidden sm:inline">{t('sound.mixerHeading')}</span>
+            <span className="sm:hidden">{t('audio.adjust')}</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {demoMode && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-comic-yellow/20 bg-comic-yellow/[0.05] px-3 py-2.5">
-          <span className="chip chip-amber">{t('sound.demo')}</span>
-          <p className="min-w-0 flex-1 text-[11px] text-mist/70">{t('sound.demoBanner')}</p>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setLibraryOpen(true)}>
-            {t('audio.openLibrary')}
-          </button>
+      <section className="sound-now panel mb-5 flex flex-wrap items-center gap-3 p-3.5 sm:p-4" aria-label={t('sound.nowTitle')}>
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[linear-gradient(145deg,#8d7bff44,#111015)] text-comic-yellow">
+          {loading ? <Loader2 size={19} className="animate-spin" /> : <AudioLines size={19} />}
         </div>
-      )}
-
-      <section className="panel overflow-hidden p-4 sm:p-5">
-        <div className="flex items-center gap-3">
-          <div
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/10"
-            style={{
-              background: currentTrack
-                ? `linear-gradient(135deg, ${currentTrack.accent}, #121017)`
-                : 'linear-gradient(135deg, #2a2440, #121017)',
-            }}
-          >
-            <AudioLines size={22} className={playing ? 'text-ink' : 'text-mist'} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist/45">{t('sound.nowTitle')}</p>
+          <p className="truncate font-display text-xl leading-tight text-star">
+            {currentTrackName ?? t('sound.choosePreset')}
+          </p>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+            {activeLayers.length > 0 ? activeLayers.slice(0, 3).map(([id]) => {
+              const layer = AMBIENCE_BY_ID.get(id)
+              return layer ? <span key={id} className="chip !py-0.5 !text-[9px]">{t(layer.nameKey as never)}</span> : null
+            }) : <span className="text-[10px] text-mist/50">{t('sound.noActiveLayers')}</span>}
+            {activeLayers.length > 3 && <span className="text-[9px] text-mist/45">+{activeLayers.length - 3}</span>}
           </div>
-
-          <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-mist/45">
-              {t('sound.nowTitle')}
-            </p>
-            <div className="flex items-center gap-2">
-              <p className="truncate font-display text-2xl text-star">
-                {currentTrack?.title ?? t('sound.silent')}
-              </p>
-              {currentTrack && missing[currentTrack.id] && (
-                <span className="chip chip-amber shrink-0">{t('sound.demo')}</span>
-              )}
-            </div>
-            <p className="mt-0.5 truncate text-[10.5px] text-mist/55">
-              {activeLayerCount > 0
-                ? t('audio.activeLayers', { count: activeLayerCount })
-                : t('sound.chooseScore')}
-            </p>
-          </div>
-
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-comic-yellow text-ink disabled:opacity-35"
-            onClick={() => {
-              if (!currentTrack) {
-                document.getElementById('scores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                return
-              }
-              if (missing[currentTrack.id]) {
-                setLibraryOpen(true)
-                return
-              }
-              void toggleTrack(currentTrack.id)
-            }}
-            aria-label={playing ? t('common.pause') : t('common.play')}
+            className="icon-btn h-10 w-10"
+            onClick={() => setMuted(!muted)}
+            aria-label={muted ? t('audio.unmute') : t('audio.mute')}
           >
-            {loading ? (
-              <Loader2 size={17} className="animate-spin" />
-            ) : playing ? (
-              <Pause size={17} fill="currentColor" />
-            ) : (
-              <Play size={17} fill="currentColor" className="ml-0.5" />
-            )}
+            {muted || masterVolume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
-        </div>
-
-        <div className="mt-4 grid gap-3 border-t border-line/60 pt-4 sm:grid-cols-2">
-          <div className="flex items-center gap-2">
+          {musicTrackId && (
             <button
               type="button"
-              className="icon-btn h-8 w-8 shrink-0"
-              onClick={() => setMuted(!muted)}
-              aria-label={muted ? t('audio.unmute') : t('audio.mute')}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-comic-yellow text-ink disabled:opacity-50"
+              onClick={() => void toggleTrack(musicTrackId)}
+              aria-label={playing ? t('common.pause') : t('common.play')}
+              disabled={loading}
             >
-              <AudioLines size={14} />
+              {loading ? <Loader2 size={17} className="animate-spin" /> : playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
             </button>
-            <AudioSlider
-              value={musicVolume}
-              onChange={setMusicVolume}
-              label={t('audio.volume', { name: t('audio.music') })}
-            />
-            <span className="w-8 text-right text-[10px] tabular-nums text-mist/50">
-              {formatNumber(Math.round(musicVolume * 100))}%
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Volume2 size={14} className="shrink-0 text-mist/45" />
-            <AudioSlider
-              value={muted ? 0 : masterVolume}
-              onChange={(value) => {
-                if (muted) setMuted(false)
-                setMasterVolume(value)
-              }}
-              label={t('audio.masterVolume')}
-            />
-            <span className="w-8 text-right text-[10px] tabular-nums text-mist/50">
-              {formatNumber(Math.round((muted ? 0 : masterVolume) * 100))}%
-            </span>
-          </div>
-        </div>
-        <div className="mt-2 flex items-center justify-between text-[9px] text-mist/35">
-          <span>{t('sound.crossfadeShort', { seconds: Math.round(CROSSFADE_SECONDS) })}</span>
-          <span>
-            {demoMode
-              ? t('sound.demo')
-              : currentTrack && localAssetIds.includes(currentTrack.id)
-                ? t('audio.localFile')
-                : ''}
-          </span>
+          )}
         </div>
       </section>
 
-      {showResume && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line/60 px-3 py-2.5">
-          <p className="min-w-0 flex-1 text-[11px] text-mist/70">
-            {t('audio.resumeBody', { name: currentTrack?.title ?? t('audio.presets') })}
-          </p>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void resumeSaved()}>
-            {t('audio.resumeAction')}
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={dismissSaved}>
-            {t('common.dismiss')}
-          </button>
-        </div>
-      )}
-
-      <section className="mt-5">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="font-display text-xl text-star">{t('sound.ambienceHeading')}</h2>
-          <span className="text-[9px] uppercase tracking-[0.1em] text-mist/40">
-            {t('audio.activeLayers', { count: activeLayerCount })}
+      <section>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2 px-1">
+          <div>
+            <h2 className="font-display text-2xl text-star">{t('sound.presetHeading')}</h2>
+            <p className="mt-0.5 text-[11px] text-mist/55">{t('sound.presetIntro')}</p>
+          </div>
+          <span className="text-[9px] uppercase tracking-[0.12em] text-mist/40">
+            {t('audio.tapToChange')}
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {AMBIENCE_LAYERS.map((layer) => {
-            const Icon = LAYER_ICONS[layer.id] ?? Sparkles
-            const volume = ambience[layer.id] ?? 0
-            const active = volume > 0
-            const isMissing = missing[layer.id]
-            const name = t(layer.nameKey as never)
+
+        <div className="sound-preset-grid">
+          {presets.map((preset) => {
+            const musicName = trackLabel(preset.musicId, localTracks)
+            const active = presetId === preset.id
+            const layerNames = preset.ambience
+              .map((layer) => AMBIENCE_BY_ID.get(layer.id))
+              .filter((layer): layer is NonNullable<typeof layer> => Boolean(layer))
+              .map((layer) => t(layer.nameKey as never))
+              .join(' · ')
+            const custom = !AUDIO_PRESETS.some((candidate) => candidate.id === preset.id)
             return (
               <article
-                key={layer.id}
-                className="ambience-tile p-3"
+                key={preset.id}
+                className={`sound-preset-card ${active ? 'is-active' : ''}`}
                 data-active={active}
-                style={{ '--tile-accent': layer.color } as CSSProperties}
               >
-                <img src={publicAssetUrl(layer.image)} alt="" loading="lazy" />
-                <div className="relative z-10 flex min-h-[160px] flex-col">
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-lg"
-                      style={{ background: layer.color, color: '#0b0910' }}
-                    >
-                      <Icon size={15} />
+                <button
+                  type="button"
+                  className="sound-preset-select"
+                  onClick={() => void applyPreset(preset.id)}
+                  aria-pressed={active}
+                >
+                  <img src={getPresetImage(preset)} alt="" loading="lazy" />
+                  <span className="sound-preset-shade" />
+                  <span className="sound-preset-copy">
+                    <span className="sound-preset-meta">
+                      <span>{custom ? t('audio.myPreset') : t('audio.preset')}</span>
+                      {active && <span className="sound-preset-active"><Check size={11} />{t('common.active')}</span>}
                     </span>
-                    {isMissing ? (
-                      <button
-                        type="button"
-                        className="chip chip-amber"
-                        onClick={() => setLibraryOpen(true)}
-                      >
-                        {t('sound.demo')}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (active) setAmbienceVolume(layer.id, 0)
-                          else void startAmbience(layer.id, 0.5)
-                        }}
-                        className={`flex h-8 items-center gap-1.5 rounded-lg px-2 text-[9px] font-semibold ${
-                          active ? 'bg-white/15 text-star' : 'bg-black/30 text-paper/80'
-                        }`}
-                        aria-pressed={active}
-                        aria-label={
-                          active
-                            ? t('sound.stopLayer', { name })
-                            : t('sound.startLayer', { name })
-                        }
-                      >
-                        {active ? <Pause size={11} /> : <Play size={11} />}
-                        {active ? t('common.on') : t('common.off')}
-                      </button>
-                    )}
-                  </div>
-
-                  <h3 className="mt-auto font-display text-2xl text-paper">{name}</h3>
-                  <div className="tile-controls mt-2 flex items-center gap-2">
-                    <AudioSlider
-                      value={volume}
-                      onChange={(next) => setAmbienceVolume(layer.id, next)}
-                      label={t('audio.volume', { name })}
-                      disabled={isMissing}
-                    />
-                    <span className="w-7 shrink-0 text-right text-[9px] tabular-nums text-paper/60">
-                      {Math.round(volume * 100)}
+                    <span className="sound-preset-name">{preset.name}</span>
+                    <span className="sound-preset-description">{preset.description || layerNames || t('sound.customMix')}</span>
+                    <span className="sound-preset-sound">
+                      <Music2 size={12} />
+                      <span className="truncate">{musicName ?? t('sound.noMusic')}</span>
                     </span>
-                  </div>
-                </div>
+                    <span className="sound-preset-play">
+                      {active && playing ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+                      {active && playing ? t('sound.playing') : t('audio.startPreset')}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="sound-preset-edit icon-btn"
+                  onClick={() => openEditPreset(preset)}
+                  aria-label={t('audio.editPreset', { name: preset.name })}
+                  title={t('audio.editPreset', { name: preset.name })}
+                >
+                  <Pencil size={14} />
+                </button>
               </article>
             )
           })}
+          <button type="button" className="sound-preset-create" onClick={openCreatePreset}>
+            <span className="sound-preset-create-icon"><Plus size={19} /></span>
+            <span className="font-display text-xl text-star">{t('audio.createPreset')}</span>
+            <span className="max-w-56 text-center text-[11px] leading-relaxed text-mist/55">{t('audio.createPresetHint')}</span>
+          </button>
         </div>
       </section>
 
-      <section className="mt-5">
-        <div className="mb-2 flex items-end justify-between px-1">
-          <h2 className="font-display text-xl text-star">{t('sound.presetHeading')}</h2>
-        </div>
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {AUDIO_PRESETS.map((preset) => {
-            const music = MUSIC_BY_ID.get(preset.musicId)
-            const active = presetId === preset.id
-            return (
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-mist/40">
+        <span>{t('sound.crossfadeHint', { seconds: Math.round(CROSSFADE_SECONDS) })}</span>
+        <button type="button" className="text-mist/55 underline decoration-line underline-offset-2 hover:text-star" onClick={() => setLibraryOpen(true)}>
+          {t('audio.addMusicToPresets')} <ChevronRight className="inline" size={11} />
+        </button>
+      </div>
+
+      <Modal
+        open={Boolean(editingPreset)}
+        onClose={() => {
+          setEditingPreset(null)
+          setIsCreatingPreset(false)
+        }}
+        title={isCreatingPreset ? t('audio.createPreset') : t('audio.editPresetTitle')}
+        description={t('audio.presetEditorHint')}
+        size="lg"
+        footer={
+          <>
+            {!isCreatingPreset && editingPreset && !AUDIO_PRESETS.some((preset) => preset.id === editingPreset.id) && (
               <button
-                key={preset.id}
                 type="button"
-                onClick={() => void applyPreset(preset.id)}
-                data-active={active}
-                className="preset-cover min-w-[148px] flex-1 px-3 py-2.5 text-left"
-                style={{
-                  background: `linear-gradient(145deg, ${music?.accent ?? '#8d7bff'}22, #111015 70%)`,
+                className="btn btn-ghost mr-auto text-rose-200/75"
+                onClick={() => {
+                  removePreset(editingPreset.id)
+                  setEditingPreset(null)
                 }}
               >
-                <p className="truncate text-[11px] font-semibold text-star">
-                  {t(preset.nameKey as never)}
-                </p>
-                <p className="mt-0.5 truncate text-[9px] text-mist/45">
-                  {music?.title}
-                </p>
+                <X size={13} />{t('audio.deletePreset')}
               </button>
-            )
-          })}
-        </div>
-      </section>
-
-      <section id="scores" className="panel mt-5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 className="font-display text-xl text-star">{t('sound.musicHeading')}</h2>
-          <div className="flex gap-1 overflow-x-auto no-scrollbar">
-            {MUSIC_CATEGORIES.map((item) => {
-              const active = category === item
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setCategory(item)}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold transition-colors ${
-                    active ? 'text-ink' : 'text-mist/60 hover:text-star'
-                  }`}
-                  style={active ? { background: MUSIC_CATEGORY_COLORS[item] } : undefined}
-                >
-                  {t(`audio.category.${item}` as never)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {tracks.map((track) => {
-            const active = musicTrackId === track.id
-            const trackPlaying = active && playing
-            const isMissing = missing[track.id]
-            return (
-              <div
-                key={track.id}
-                className="flex items-center gap-3 rounded-xl border border-line/50 px-3 py-2.5"
+            )}
+            {!isCreatingPreset && editingPreset && Boolean(presetOverrides[editingPreset.id]) && (
+              <button
+                type="button"
+                className="btn btn-ghost mr-auto"
+                onClick={() => {
+                  resetPreset(editingPreset.id)
+                  setEditingPreset(null)
+                }}
               >
-                <button
-                  type="button"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-40"
-                  style={{ background: track.accent }}
-                  onClick={() => {
-                    if (isMissing) setLibraryOpen(true)
-                    else void toggleTrack(track.id)
-                  }}
-                  aria-label={
-                    trackPlaying
-                      ? t('audio.pauseTrack', { name: track.title })
-                      : t('audio.playTrack', { name: track.title })
-                  }
-                >
-                  {loadingTrackId === track.id ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : trackPlaying ? (
-                    <Pause size={13} fill="currentColor" />
-                  ) : (
-                    <Play size={13} fill="currentColor" className="ml-0.5" />
-                  )}
+                <RotateCcw size={13} />{t('audio.resetPreset')}
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary" onClick={() => setEditingPreset(null)}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-primary" onClick={commitPreset} disabled={!editingPreset?.name.trim()}>
+              <Check size={13} />{t('common.save')}
+            </button>
+          </>
+        }
+      >
+        {editingPreset && (
+          <div className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="field-label">{t('audio.presetName')}</span>
+                <input
+                  className="field mt-1.5"
+                  value={editingPreset.name}
+                  maxLength={40}
+                  onChange={(event) => updateEditingPreset({ name: event.target.value })}
+                  placeholder={t('audio.presetNamePlaceholder')}
+                />
+              </label>
+              <label className="block">
+                <span className="field-label">{t('audio.presetDescription')}</span>
+                <input
+                  className="field mt-1.5"
+                  value={editingPreset.description}
+                  maxLength={90}
+                  onChange={(event) => updateEditingPreset({ description: event.target.value })}
+                  placeholder={t('audio.presetDescriptionPlaceholder')}
+                />
+              </label>
+            </div>
+
+            <section>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="font-display text-lg text-star">{t('audio.chooseMusic')}</h3>
+                <button type="button" className="text-[10px] text-comic-yellow" onClick={() => setLibraryOpen(true)}>
+                  <Plus className="mr-1 inline" size={12} />{t('audio.addTrack')}
                 </button>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-lg text-star">{track.title}</p>
-                  <p className="truncate text-[9px] uppercase tracking-[0.08em] text-mist/45">
-                    {t(`audio.category.${track.category}` as never)}
-                    {isMissing ? ` · ${t('sound.demo')}` : ''}
-                  </p>
-                </div>
-                {trackPlaying && (
-                  <span className="equalizer" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                )}
               </div>
-            )
-          })}
-        </div>
-      </section>
+              <select
+                className="field field-select"
+                value={editingPreset.musicId ?? ''}
+                onChange={(event) => updateEditingPreset({ musicId: event.target.value || null })}
+              >
+                <option value="">{t('sound.noMusic')}</option>
+                <optgroup label={t('audio.includedTracks')}>
+                  {MUSIC_TRACKS.map((track) => <option key={track.id} value={track.id}>{track.title}</option>)}
+                </optgroup>
+                {localTracks.length > 0 && (
+                  <optgroup label={t('audio.personalTracks')}>
+                    {localTracks.map((track) => <option key={track.trackId} value={track.trackId}>{track.name}</option>)}
+                  </optgroup>
+                )}
+              </select>
+              <p className="mt-1.5 text-[10px] text-mist/50">{t('audio.presetMusicHint')}</p>
+            </section>
+
+            <section>
+              <div className="mb-2">
+                <h3 className="font-display text-lg text-star">{t('audio.chooseLayers')}</h3>
+                <p className="text-[10px] text-mist/50">{t('audio.chooseLayersHint')}</p>
+              </div>
+              <div className="space-y-2">
+                {AMBIENCE_LAYERS.map((layer) => {
+                  const selected = editingPreset.ambience.find((item) => item.id === layer.id)
+                  const name = t(layer.nameKey as never)
+                  return (
+                    <div key={layer.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-line/60 px-2.5 py-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selected)}
+                        onChange={(event) => toggleEditingLayer(layer.id, event.target.checked)}
+                        aria-label={name}
+                        className="h-4 w-4 accent-yellow-300"
+                      />
+                      <span className="w-24 shrink-0 truncate text-[11px] font-medium text-star">{name}</span>
+                      <AudioSlider
+                        value={selected?.volume ?? 0}
+                        onChange={(volume) => setEditingLayerVolume(layer.id, volume)}
+                        label={t('audio.volume', { name })}
+                        disabled={!selected}
+                      />
+                      <span className="w-8 shrink-0 text-right text-[9px] tabular-nums text-mist/50">
+                        {formatNumber(Math.round((selected?.volume ?? 0) * 100))}%
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+            <p className="rounded-xl border border-line/60 px-3 py-2.5 text-[10px] leading-relaxed text-mist/55">
+              {t('audio.localStorageFootnote')}
+            </p>
+          </div>
+        )}
+      </Modal>
 
       <AudioLibraryModal open={libraryOpen} onClose={() => setLibraryOpen(false)} />
     </div>

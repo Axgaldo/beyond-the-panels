@@ -15,13 +15,15 @@ missing or fails to load.
 
 ## Two ways to add audio
 
-### 1. Assign files inside the app (recommended while prototyping)
+### 1. Add personal tracks inside the app
 
-Open **Sound Dimension → Set up audio** (or **Settings → Manage audio files**) and
-choose a local file for any slot. Files are stored in **IndexedDB on that device
-only** and never uploaded. They survive reloads in the same browser.
+Open **Sound Dimension → Mis pistas** (or **Settings → Manage audio files**) and
+select one or several files. They are stored in a separate IndexedDB library on
+that browser/device, never uploaded, and can be selected in any preset. The
+Sound page also lets you create presets and adjust each ambience layer.
 
-Use this to try the mix with your own collection before committing assets.
+You can still replace an included catalogue slot from the library's advanced
+section. That replacement remains local to that device.
 
 ### 2. Bundle files with the repository
 
@@ -57,9 +59,14 @@ WebM) works for any slot. If you change a bundled filename, update
 `src/audio/catalog.ts`.
 
 Audio files matching `public/audio/**/*.mp3|ogg|m4a|wav` are gitignored by
-default so large assets are not committed accidentally. Remove that rule (or
-force-add a file) when the licensed assets are ready, and record the licence and
-attribution in this file.
+default so large assets are not committed accidentally. The current 18 bundled
+files are already tracked; new files need an explicit licensing/redistribution
+review and a credit entry before they are force-added.
+
+The ignored `audio-working/` and `audio-raw/` folders contain source masters and
+unselected candidates. They are not shipped or automatically visible in the
+public app. Users may import personal files from their own device into the local
+library; files with no redistribution rights must stay there.
 
 ## Asset requirements
 

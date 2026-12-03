@@ -53,10 +53,14 @@ export function NowPlayingBar() {
   const masterVolume = useAudioStore((state) => state.masterVolume)
   const muted = useAudioStore((state) => state.muted)
   const missing = useAudioStore((state) => state.missing)
+  const localTracks = useAudioStore((state) => state.localTracks)
   const toggleTrack = useAudioStore((state) => state.toggleTrack)
   const setMuted = useAudioStore((state) => state.setMuted)
 
   const track = musicTrackId ? MUSIC_BY_ID.get(musicTrackId) : undefined
+  const localTrack = musicTrackId
+    ? localTracks.find((candidate) => candidate.trackId === musicTrackId)
+    : undefined
   const activeLayers = Object.entries(activeAmbience).filter(([, volume]) => volume > 0)
   const desiredLayers = Object.entries(ambience).filter(([, volume]) => volume > 0)
   const hasSomething =
@@ -82,13 +86,13 @@ export function NowPlayingBar() {
       <div className="panel pointer-events-auto flex items-center gap-2 rounded-xl px-2.5 py-2 sm:px-3">
         <div className="absolute inset-x-0 top-0 h-[3px] comic-panel-strip opacity-80" />
         <Link to="/sound" className="flex min-w-0 flex-1 items-center gap-2.5" aria-label={t('nav.sound')}>
-          <MiniCover accent={track?.accent ?? '#ffcd4a'} active={!paused && Boolean(track)} />
+          <MiniCover accent={track?.accent ?? '#ffcd4a'} active={!paused && Boolean(musicTrackId)} />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <p className="truncate text-[11.5px] font-extrabold text-star">
-                {track ? track.title : t('sound.silent')}
+                {track?.title ?? localTrack?.name ?? t('sound.silent')}
               </p>
-              {track && <Equalizer paused={paused} />}
+              {musicTrackId && <Equalizer paused={paused} />}
               {isMissing && <AlertTriangle size={11} className="shrink-0 text-comic-yellow" />}
             </div>
             <p className="mt-0.5 truncate text-[9.5px] text-mist/65">

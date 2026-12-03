@@ -31,6 +31,16 @@ export interface AudioAssetRecord {
   updatedAt: number
 }
 
+export interface LocalAudioTrackRecord {
+  id: string
+  blob: Blob
+  name: string
+  type: string
+  size: number
+  createdAt: number
+  updatedAt: number
+}
+
 export interface ChatRecord {
   id: string
   sessionId: string
@@ -61,6 +71,7 @@ class BeyondDatabase extends Dexie {
   images!: EntityTable<PageImageRecord, 'id'>
   translations!: EntityTable<TranslationRecord, 'id'>
   audioAssets!: EntityTable<AudioAssetRecord, 'trackId'>
+  localAudioTracks!: EntityTable<LocalAudioTrackRecord, 'id'>
   chats!: EntityTable<ChatRecord, 'id'>
   conversations!: EntityTable<ConversationRecord, 'id'>
 
@@ -76,6 +87,14 @@ class BeyondDatabase extends Dexie {
       images: 'id, createdAt',
       translations: 'id, imageId, targetLanguage, createdAt',
       audioAssets: 'trackId, updatedAt',
+      chats: 'id, sessionId, updatedAt',
+      conversations: 'id, updatedAt',
+    })
+    this.version(3).stores({
+      images: 'id, createdAt',
+      translations: 'id, imageId, targetLanguage, createdAt',
+      audioAssets: 'trackId, updatedAt',
+      localAudioTracks: 'id, updatedAt',
       chats: 'id, sessionId, updatedAt',
       conversations: 'id, updatedAt',
     })
@@ -113,6 +132,7 @@ export async function clearAllLocalData(): Promise<void> {
     db.images.clear(),
     db.translations.clear(),
     db.audioAssets.clear(),
+    db.localAudioTracks.clear(),
     db.chats.clear(),
     db.conversations.clear(),
   ])

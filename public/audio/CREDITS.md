@@ -3,6 +3,11 @@
 Every bundled track and ambience loop, with its original file name, author, source
 and duration. Keep this file in sync when a slot changes.
 
+Only the 18 entries in the bundled-slot tables below are shipped to every user.
+Files in the ignored `audio-working/` and `audio-raw/` folders are unselected
+candidates, not approved app assets; review quality, loop suitability and rights
+before adding them here or distributing them.
+
 - **Pixabay** files are used under the
   [Pixabay Content License](https://pixabay.com/service/license-summary/): free for
   commercial use, attribution not required (we credit anyway). The licence does

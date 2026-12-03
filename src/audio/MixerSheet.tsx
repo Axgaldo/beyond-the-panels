@@ -23,6 +23,7 @@ export function MixerSheet() {
   const muted = useAudioStore((state) => state.muted)
   const ambience = useAudioStore((state) => state.ambience)
   const missing = useAudioStore((state) => state.missing)
+  const localTracks = useAudioStore((state) => state.localTracks)
   const toggleTrack = useAudioStore((state) => state.toggleTrack)
   const startAmbience = useAudioStore((state) => state.startAmbience)
   const setAmbienceVolume = useAudioStore((state) => state.setAmbienceVolume)
@@ -32,6 +33,9 @@ export function MixerSheet() {
   const stopAll = useAudioStore((state) => state.stopAll)
 
   const track = musicTrackId ? MUSIC_BY_ID.get(musicTrackId) : undefined
+  const localTrack = musicTrackId
+    ? localTracks.find((candidate) => candidate.trackId === musicTrackId)
+    : undefined
 
   useEffect(() => {
     closeMixer()
@@ -95,15 +99,15 @@ export function MixerSheet() {
               <button
                 type="button"
                 className="icon-btn h-9 w-9 shrink-0"
-                onClick={() => (track ? void toggleTrack(track.id) : undefined)}
+                onClick={() => (musicTrackId ? void toggleTrack(musicTrackId) : undefined)}
                 aria-label={musicStatus === 'playing' ? t('common.pause') : t('common.resume')}
-                disabled={!track}
+                disabled={!musicTrackId}
               >
                 <AudioLines size={16} />
               </button>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12px] font-bold text-star">
-                  {track?.title ?? t('sound.silent')}
+                  {track?.title ?? localTrack?.name ?? t('sound.silent')}
                 </p>
                 <AudioSlider
                   value={musicVolume}

@@ -2,18 +2,25 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
   AMBIENCE_BY_ID,
+  AMBIENCE_LAYERS,
   AUDIO_PRESETS,
   MUSIC_TRACKS,
-  PRESET_BY_ID,
   trackSourceById,
+  type AudioPreset,
 } from './catalog'
+import { fallbackDeletedTrack, resolveAudioPreset } from './presetMix'
 import { audioEngine, type MusicStatus } from './engine'
 import {
   loadAudioAssetUrl,
   listAudioAssets,
+  listPersonalAudioTracks,
+  loadPersonalAudioTrackUrl,
   removeAudioAsset,
+  removePersonalAudioTrack,
   saveAudioAsset,
   validateAudioFile,
+  addAudioToLibrary,
+  type LocalAudioSummary,
 } from './localLibrary'
 import { checkAudioAvailability } from './availability'
 
@@ -31,7 +38,10 @@ interface AudioState {
   loadingTrackId: string | null
   missing: Record<string, boolean>
   localAssetIds: string[]
+  localTracks: LocalAudioSummary[]
   presetId: string | null
+  customPresets: AudioPreset[]
+  presetOverrides: Record<string, AudioPreset>
   hasSavedMix: boolean
 
   init: () => Promise<void>
@@ -47,6 +57,9 @@ interface AudioState {
   setAmbienceVolume: (id: string, volume: number) => void
   stopAmbience: (id: string) => void
   applyPreset: (id: string) => Promise<void>
+  savePreset: (preset: AudioPreset) => void
+  removePreset: (id: string) => void
+  resetPreset: (id: string) => void
   stopAll: () => void
 
   setMasterVolume: (volume: number) => void
@@ -56,14 +69,19 @@ interface AudioState {
   refreshLibrary: () => Promise<void>
   assignLocalAudio: (id: string, file: File) => Promise<void>
   removeLocalAudio: (id: string) => Promise<void>
+  addLocalTrack: (file: File) => Promise<string>
+  removeLocalTrack: (id: string) => Promise<void>
+  forgetLocalAudio: () => void
   verifyAvailability: () => Promise<void>
 }
 
 let initialized = false
+let presetApplyGeneration = 0
 
 async function resolveAudioUrl(id: string): Promise<string | undefined> {
   const local = await loadAudioAssetUrl(id)
-  return local ?? trackSourceById(id)
+  const personal = local ?? await loadPersonalAudioTrackUrl(id)
+  return personal ?? trackSourceById(id)
 }
 
 export const useAudioStore = create<AudioState>()(
@@ -80,7 +98,10 @@ export const useAudioStore = create<AudioState>()(
       loadingTrackId: null,
       missing: {},
       localAssetIds: [],
+      localTracks: [],
       presetId: null,
+      customPresets: [],
+      presetOverrides: {},
       hasSavedMix: false,
 
       async init() {
@@ -112,9 +133,10 @@ export const useAudioStore = create<AudioState>()(
           })
         })
 
-        const assets = await listAudioAssets()
+        const [assets, localTracks] = await Promise.all([listAudioAssets(), listPersonalAudioTracks()])
         set({
           localAssetIds: assets.map((asset) => asset.trackId),
+          localTracks,
           ready: true,
           hasSavedMix: Boolean(get().musicTrackId || Object.values(get().ambience).some((v) => v > 0)),
           missing: { ...get().missing },
@@ -214,21 +236,95 @@ export const useAudioStore = create<AudioState>()(
       },
 
       async applyPreset(id: string) {
-        const preset = PRESET_BY_ID.get(id)
+        const state = get()
+        const preset = resolveAudioPreset(id, state.customPresets, state.presetOverrides)
         if (!preset) return
-        const desired: Record<string, number> = {}
-        for (const layer of preset.ambience) desired[layer.id] = layer.volume
+        if (state.presetId === id && state.musicStatus === 'playing') return
+        const generation = ++presetApplyGeneration
+        const desired = Object.fromEntries(
+          AMBIENCE_LAYERS.map((layer) => [
+            layer.id,
+            preset.ambience.find((item) => item.id === layer.id)?.volume ?? 0,
+          ]),
+        )
 
-        for (const activeId of Object.keys(get().activeAmbience)) {
+        for (const activeId of Object.keys(state.activeAmbience)) {
           if (!desired[activeId]) audioEngine.stopAmbience(activeId)
         }
 
-        set({ presetId: id, ambience: desired })
-        await get().playTrack(preset.musicId)
-        for (const layer of preset.ambience) {
-          await get().startAmbience(layer.id, layer.volume)
+        set({ presetId: id, ambience: desired, hasSavedMix: true })
+        if (preset.musicId) {
+          const url = await resolveAudioUrl(preset.musicId)
+          if (generation !== presetApplyGeneration) return
+          if (url) {
+            set((current) => ({
+              musicTrackId: preset.musicId,
+              missing: { ...current.missing, [preset.musicId as string]: false },
+            }))
+            await audioEngine.playMusic(preset.musicId, url)
+          } else {
+            set((current) => ({
+              missing: { ...current.missing, [preset.musicId as string]: true },
+            }))
+          }
+        } else {
+          audioEngine.stopMusic()
+          set({ musicTrackId: null, musicStatus: 'idle', loadingTrackId: null })
         }
-        set({ presetId: id })
+        for (const layer of preset.ambience) {
+          const url = await resolveAudioUrl(layer.id)
+          if (generation !== presetApplyGeneration) return
+          if (url) {
+            set((current) => ({
+              missing: { ...current.missing, [layer.id]: false },
+            }))
+            await audioEngine.playAmbience(layer.id, url, layer.volume)
+          } else {
+            set((current) => ({
+              missing: { ...current.missing, [layer.id]: true },
+              ambience: { ...current.ambience, [layer.id]: 0 },
+            }))
+          }
+        }
+        if (generation === presetApplyGeneration) set({ presetId: id })
+      },
+
+      savePreset(preset) {
+        const wasActive = get().presetId === preset.id
+        if (AUDIO_PRESETS.some((candidate) => candidate.id === preset.id)) {
+          set((state) => ({
+            presetOverrides: { ...state.presetOverrides, [preset.id]: preset },
+            presetId: wasActive ? null : state.presetId,
+          }))
+          if (wasActive) void get().applyPreset(preset.id)
+          return
+        }
+        set((state) => ({
+          customPresets: [
+            ...state.customPresets.filter((candidate) => candidate.id !== preset.id),
+            preset,
+          ],
+          presetId: wasActive ? null : state.presetId,
+        }))
+        if (wasActive) void get().applyPreset(preset.id)
+      },
+
+      removePreset(id) {
+        if (AUDIO_PRESETS.some((candidate) => candidate.id === id)) return
+        set((state) => ({
+          customPresets: state.customPresets.filter((preset) => preset.id !== id),
+          presetId: state.presetId === id ? null : state.presetId,
+        }))
+      },
+
+      resetPreset(id) {
+        const wasActive = get().presetId === id
+        set((state) => {
+          const presetOverrides = { ...state.presetOverrides }
+          delete presetOverrides[id]
+          return { presetOverrides, presetId: wasActive ? null : state.presetId }
+        })
+        if (wasActive) void get().applyPreset(id)
       },
 
       stopAll() {
@@ -262,8 +358,11 @@ export const useAudioStore = create<AudioState>()(
       },
 
       async refreshLibrary() {
-        const assets = await listAudioAssets()
-        set({ localAssetIds: assets.map((asset) => asset.trackId) })
+        const [assets, localTracks] = await Promise.all([listAudioAssets(), listPersonalAudioTracks()])
+        set({
+          localAssetIds: assets.map((asset) => asset.trackId),
+          localTracks,
+        })
       },
 
       async assignLocalAudio(id: string, file: File) {
@@ -300,6 +399,48 @@ export const useAudioStore = create<AudioState>()(
         set((state) => ({ missing: { ...state.missing, [id]: false } }))
       },
 
+      async addLocalTrack(file: File) {
+        const id = await addAudioToLibrary(file)
+        await get().refreshLibrary()
+        return id
+      },
+
+      async removeLocalTrack(id: string) {
+        await removePersonalAudioTrack(id)
+        if (get().musicTrackId === id) {
+          audioEngine.stopMusic()
+          set({ musicTrackId: null, musicStatus: 'idle', loadingTrackId: null })
+        }
+        set((state) => {
+          const removedIds = new Set([id])
+          return {
+            customPresets: state.customPresets.map((preset) => fallbackDeletedTrack(preset, removedIds)),
+            presetOverrides: Object.fromEntries(
+              Object.entries(state.presetOverrides).map(([presetId, preset]) => [
+                presetId,
+                fallbackDeletedTrack(preset, removedIds),
+              ]),
+            ),
+          }
+        })
+        await get().refreshLibrary()
+      },
+
+      forgetLocalAudio() {
+        const removedIds = new Set(get().localTracks.map((track) => track.trackId))
+        set((state) => ({
+          localTracks: [],
+          localAssetIds: [],
+          customPresets: state.customPresets.map((preset) => fallbackDeletedTrack(preset, removedIds)),
+          presetOverrides: Object.fromEntries(
+            Object.entries(state.presetOverrides).map(([presetId, preset]) => [
+              presetId,
+              fallbackDeletedTrack(preset, removedIds),
+            ]),
+          ),
+        }))
+      },
+
       async verifyAvailability() {
         if (typeof fetch === 'undefined') return
         const available = await checkAudioAvailability(get().localAssetIds)
@@ -314,14 +455,28 @@ export const useAudioStore = create<AudioState>()(
     }),
     {
       name: 'btp.audio',
-      version: 1,
+      version: 2,
       partialize: (state) => ({
         musicTrackId: state.musicTrackId,
+        presetId: state.presetId,
         musicVolume: state.musicVolume,
         masterVolume: state.masterVolume,
         muted: state.muted,
         ambience: state.ambience,
+        customPresets: state.customPresets,
+        presetOverrides: state.presetOverrides,
       }),
+      migrate: (persistedState, version) => {
+        const state = persistedState as Partial<AudioState>
+        if (version < 2) {
+          return {
+            ...state,
+            customPresets: [],
+            presetOverrides: {},
+          } as AudioState
+        }
+        return state as AudioState
+      },
     },
   ),
 )

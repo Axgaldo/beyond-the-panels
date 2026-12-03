@@ -153,9 +153,16 @@ tracks.
 
 ### Personal local files
 
-The app already supports assigning local audio per slot. This is the right place
-for Marvel soundtracks, test tracks and experiments that cannot be redistributed.
-They never enter the repo and never leave the device.
+Sound Dimension supports two local-only uses:
+
+1. Replace one bundled catalogue slot (legacy per-slot override).
+2. Add reusable personal tracks to the separate IndexedDB library and select any
+   of them in any saved preset.
+
+The second path avoids duplicating the same file for each preset. Both paths stay
+in the current browser/device: they never enter the repo, are never uploaded, and
+are removed by Settings → clear local audio. This is the right place for Marvel
+soundtracks, test tracks and experiments that cannot be redistributed.
 
 ## 5. Production pipeline
 
@@ -258,8 +265,8 @@ generation is needed.
 7. If stems are added later, treat them as synchronized loops with a shared clock
    and a separate mixer, and test CPU/memory on mobile first.
 
-Until the library exists, **do not implement variant UI**; it would add controls
-for content that is not there.
+Until reviewed calm/rise/peak variant files exist, **do not implement variant
+UI**; a track picker and personal presets are not intensity variants.
 
 ## 7. Scaling
 
@@ -277,13 +284,19 @@ Do not build an adaptive “AI conductor” that generates or recombines music a
 runtime. It increases cost, latency, licensing exposure and mobile risk. The
 soundscape should be a curated, offline-capable album that the reader controls.
 
-## 8. Decision checklist for the owner
+## 8. Current operational checklist
 
-- [ ] Keep the original “no AI-generated music” rule?
-- [ ] If changing it, which provider/terms are approved?
-- [ ] Is the final library public (committed/Pages) or personal local-only?
-- [ ] How many variants per track are worth the storage?
-- [ ] Who owns the final QC and licence audit?
+- [x] AI-generated music is allowed under the owner-approved Treblo plan, subject
+      to its terms being verified and credits being recorded.
+- [x] The public catalogue is a mixed library of Pixabay recordings and original
+      Treblo tracks; exact entries are in `public/audio/CREDITS.md`.
+- [x] Personal/unlicensed tracks are available through the device-local library,
+      not through the public catalogue.
+- [ ] Before publishing any additional downloaded candidate, verify redistribution
+      rights, source page, audio quality and loop suitability; add its credit.
+- [ ] Consider intensity variants only after the current single-track presets have
+      been tested in real reading sessions.
 
-Once these are answered, update this document and `AGENTS.md` before generating
-any asset.
+The app's preset gallery, local reusable track library and editor are documented
+in [`SOUND_REDESIGN.md`](SOUND_REDESIGN.md). Update this file and `AGENTS.md`
+whenever the asset/licence decision changes.
