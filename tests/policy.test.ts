@@ -554,3 +554,69 @@ describe('spanish guard prose', () => {
     expect(refusal.followUp ?? '').toMatch(/página/)
   })
 })
+
+describe('answer guard stays quiet on benign background answers', () => {
+  const backgroundAnswer = {
+    answer:
+      'Spider-Man fue creado por Stan Lee y Steve Ditko en 1962. La muerte de su tío Ben lo impulsó a convertirse en héroe. El final de la etapa de Brubaker en Daredevil está muy bien considerado, y esto no es un spoiler: es historia editorial.',
+    observations: [],
+    identifications: [],
+    basis: 'background' as const,
+    spoilerRisk: 'none' as const,
+  }
+
+  it('keeps past deaths, endings and the word "spoiler" in background answers', () => {
+    const guarded = guardWatcherAnswer(backgroundAnswer, {
+      session: confirmed({ revealLevel: 'extended' }),
+      question: '¿Quién es Spider-Man?',
+    })
+    expect(guarded.gate.decision).toBe('answer')
+    expect(guarded.gate.code).toBeUndefined()
+    expect(guarded.answer.answer).toContain('muerte de su tío Ben')
+    expect(guarded.answer.answer).toContain('final de la etapa de Brubaker')
+    expect(guarded.answer.answer).toContain('no es un spoiler')
+    expect(guarded.answer.spoilerRisk).toBe('none')
+  })
+
+  it('keeps the English classic: "his uncle Ben died" (background, no page)', () => {
+    const guarded = guardWatcherAnswer(
+      {
+        answer:
+          'Peter Parker became Spider-Man as a teenager. His uncle Ben died, and that loss taught him that with great power comes great responsibility.',
+        observations: [],
+        identifications: [],
+        basis: 'background',
+        spoilerRisk: 'none',
+      },
+      { session: confirmed({ revealLevel: 'extended' }), question: 'Who is Spider-Man?' },
+    )
+    expect(guarded.gate.decision).toBe('answer')
+    expect(guarded.gate.code).toBeUndefined()
+    expect(guarded.answer.answer).toContain('uncle Ben died')
+  })
+
+  it('still redacts explicit future narration without a page attached', () => {
+    const guarded = guardWatcherAnswer(
+      { ...backgroundAnswer, answer: 'Gwen es importante. En un número posterior ella muere.' },
+      { session: confirmed({ revealLevel: 'extended' }), question: '¿Quién es Gwen Stacy?' },
+    )
+    expect(guarded.answer.answer.toLowerCase()).not.toContain('número posterior')
+    expect(guarded.gate.code).toBe('ask-guard-redacted')
+    expect(guarded.answer.followUp ?? '').toContain('retenido')
+  })
+
+  it('still redacts explicit future narration in English with a page attached', () => {
+    const guarded = guardWatcherAnswer(
+      {
+        answer: 'The figure wears a red cloak. In a later issue, she dies during the invasion.',
+        observations: ['A red cloak'],
+        identifications: [],
+        basis: 'observed',
+        spoilerRisk: 'none',
+      },
+      { session: confirmed(), question: 'Who is this?' },
+    )
+    expect(guarded.answer.answer.toLowerCase()).not.toContain('later issue')
+    expect(guarded.answer.answer).toContain('red cloak')
+  })
+})

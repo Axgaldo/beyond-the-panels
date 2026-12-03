@@ -69,12 +69,29 @@ const CONTEXT_REQUIRING_PATTERNS: RegExp[] = [
   /\bcu[aá]l\s+es\s+(?:su|vuestra)\s+(?:relaci[oó]n|historia)\b/i,
 ]
 
+/**
+ * Explicit future-pointing language for ANSWER redaction. Deliberately much
+ * narrower than the question gate (§18.6 item 4): a background answer may
+ * legitimately mention a past death or an ending's reputation ("la muerte de
+ * su tío Ben", "the ending of the Brubaker run is acclaimed", "esto no es un
+ * spoiler"), so bare plot words live only in the question-side patterns. What
+ * an answer must never do is narrate what happens beyond the reader's
+ * position, and these markers catch exactly that.
+ */
 const FUTURE_ANSWER_PATTERNS: RegExp[] = [
-  ...FUTURE_SPOILER_PATTERNS,
-  /\bwill\s+(?:eventually|soon|later)\b/i,
-  /\bin\s+(?:a|the)\s+later\s+(?:issue|story|arc)\b/i,
+  // Explicit future narration (EN).
+  /\bwill\s+(?:eventually|soon|later|die|be\s+killed|kill|betray|return|reveal|unmask|end|win|lose)\b/i,
+  /\bin\s+(?:a|the)\s+later\s+(?:issue|story|arc|chapter)\b/i,
   /\b(?:later|eventually)\s+(?:in\s+the\s+story|on)\b/i,
-  /\bm[aá]s\s+adelante\s+en\s+la\s+historia\b/i,
+  /\babout\s+to\s+(?:happen|unfold|occur|begin|emerge|be\s+revealed)\b/i,
+  /\b(?:something|events?|things?)\s+(?:is|are)\s+about\s+to\s+(?:happen|unfold|occur|begin)\b/i,
+  /\bdies\s+(?:in|during)\s+(?:the|a|an)?\s*(?:final|last)\s+(?:issue|chapter|arc)\b/i,
+  // Explicit future narration (ES).
+  /\bm[aá]s\s+(?:adelante|tarde)\s+en\s+la\s+historia\b/i,
+  /\ben\s+(?:un|el|la)?\s*(?:n[uú]mero|arco|cap[ií]tulo|historia)\s+(?:posterior|siguiente|pr[oó]ximo|final)\b/i,
+  /\b(?:morir|matar|traicionar|desenmascarar)[aá]n?\b/i,
+  /\bser[aá]\s+revelad[oa]\b/i,
+  /\b(?:villano|personaje|ella|[eé]l)\s+regresar[aá]\b/i,
 ]
 
 export function sanitizeUserText(input: string, maxChars: number = APP_LIMITS.maxQuestionChars): string {

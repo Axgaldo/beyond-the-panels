@@ -611,9 +611,11 @@ Priority order:
   translated sequentially for glossary consistency.
 - Sound: all 18 slots are bundled; a slot drops to Demo only if its file is
   missing or fails to load.
-- Spoiler leak detection is regex-based and deliberately conservative; it may
-  occasionally redact a benign sentence. A redacted answer falls back to visible
-  observations when possible.
+- Spoil leak detection is regex-based. The QUESTION gate is deliberately
+  conservative and may occasionally refuse a benign question; the ANSWER
+  redaction is deliberately narrow (explicit future narration only, since
+  2026-12-03) and no longer mutilates benign background answers. A redacted
+  answer falls back to visible observations when possible.
 - All 18 audio slots are bundled; a slot only falls back to Demo if its file is
   missing or fails to load.
 - Ambience backgrounds are original vector/WebP illustrations, not photographic
@@ -1039,8 +1041,19 @@ the question was asked** (with a toast) instead of leaking into the visible
 thread, `sentImages` is persisted so a reload no longer re-sends the page
 image, and opening a chat drains its pending writes first. Verified live:
 mid-flight switch, reopen, reload and delete all keep every message, page and
-translation. The reading session stays deliberately shared (see §15). Items
-4–5 remain.
+translation. The reading session stays deliberately shared (see §15). Item 4 —
+answer-guard tuning: `FUTURE_ANSWER_PATTERNS` no longer inherits the whole
+question-side list; answer redaction matches only explicit future narration
+("en un número posterior ella muere", "she dies in the final issue", "will
+eventually", "más adelante en la historia"), while past deaths, endings as
+reputation and the bare word "spoiler" stay allowed in background answers.
+The pre-inference gate is untouched: future-seeking questions are still
+refused before any inference. Verified live: "¿Quién es Spider-Man?" returns
+its full answer with no withheld note, and the Uncle Ben test (EN + ES)
+guards the benign case. Note the deliberate consequence: a general question
+may reveal famously-known background such as Spider-Man's public identity —
+Contexto trades silence for usefulness; tighten the patterns if the owner
+dislikes it. Item 5 (polish) remains.
 
 1. **Spanish-only pass** (18.5) + always-Spanish answers in the Worker + the
    mojibake fix with tests (18.3 F) + Spanish guard strings (18.3 G). This
