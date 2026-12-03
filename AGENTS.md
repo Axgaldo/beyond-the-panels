@@ -2,7 +2,7 @@
 
 > Read this before touching the code. It is the working memory of the project:
 > architecture, decisions, status, limitations and the constraints that must not
-> be broken. Last updated: 2026-12-03, night (polish pass — see §17.2/§18.6 status and §19–20).
+> be broken. Last updated: 2026-12-03, night (comic library shipped — see §20.4).
 
 ## 1. What this is
 
@@ -1268,21 +1268,34 @@ the in-app reader only if still wanted.
 
 ### 20.4 Implementation phases (agreed 2026-12-03)
 
-- **Phase A — local-first, no owner dependency (started 2026-12-03).** The
-  library lives in IndexedDB (Dexie v4: `comics` + `comicCovers`) with the
-  exact shapes Firestore will use, plus the barcode scanner (optional camera
-  scan via the native `BarcodeDetector` with a lazy `@zxing/browser`
-  fallback), the layered autofill (Worker model knowledge + Google Books
-  directly from the client, no keys needed) and comic-linked conversations.
-  Anyone who ignores the library keeps the app exactly as it is today.
-- **Phase B — Firebase, blocked on the owner.** Create the project on
-  console.firebase.google.com with your Google account (Blaze plan with a
-  card), create Firestore + Storage, enable Authentication (email/Google),
-  register a **Web App** and hand over its `firebaseConfig`. The sync layer
-  (import button, rules, covers in Storage) then builds on Phase A without
-  rewrites. Verify current Firebase pricing at that point.
-- **Add-new flow priority (confirmed by the owner):** scan ISBN (barcode,
-  EAN-13) > type ISBN > search by title with optional artists/year > manual
-  entry. After any ISBN, the autofill continues filling the remaining fields.
+- **Phase A — local-first (DONE 2026-12-03, live-verified).** The library lives
+  in IndexedDB (Dexie v4: `comics` + `comicCovers`) with the exact shapes
+  Firestore uses. Built by DeepSeek V4.1 Flash subagents against owner-written
+  contracts (types, CRUD, i18n keys, api contracts) in parallel:
+  `LibraryPage` (grid/list views, four filters, detail sheet with
+  "Preguntar al Vigilante"), `ComicForm` (shared add/edit with the priority
+  flow: scan ISBN > type ISBN > search by title/artists/year > manual),
+  `IsbnScanner` (native BarcodeDetector + lazy @zxing/browser fallback),
+  `autofill.ts` + Worker `/v1/comic-suggest` (model knowledge, Spanish-edition
+  aware: "Civil War Must Have" -> Panini/2007/Civil War/original series, in
+  ~2 s), and comic-linked conversations (`?comic=` deep link, header chip,
+  `comicContext` passed as reader-confirmed metadata — the spoiler gate keeps
+  the confirmed-position rule). Verified live end to end, including a fix
+  discovered during verification: "este cómic" no longer trips the deictic
+  needs-image gate (work-level reference ≠ physical page; pattern split in
+  `PAGE_REFERENCE_PATTERNS`, test added). 52 tests green; Worker `47b87af9`.
+- **Phase B — Firebase account (implemented 2026-12-03, pending the owner's
+  console steps).** Lazy Firebase client (`src/firebase/client.ts`, dynamic
+  imports — the anonymous app never pays the SDK), `useAuthStore` (Google +
+  email/password), `src/library/cloud.ts` (Firestore mirror + Storage covers,
+  two-way newest-wins sync), Settings "Cuenta" panel with "Sincronizar
+  biblioteca", writes/deletes mirrored when signed in. The web config is
+  public (security = rules); `.env.local` for dev, the
+  **FIREBASE_VITE_ENV repository secret** feeds Pages builds (workflow step
+  included). Owner console checklist: paste the Firestore + Storage rules and
+  add `axgaldo.github.io` to Authentication authorized domains — both in
+  `docs/FIREBASE_SETUP.md`. **Add-new flow priority (confirmed by the
+  owner):** scan ISBN (barcode, EAN-13) > type ISBN > search by title with
+  optional artists/year > manual entry.
 
 
