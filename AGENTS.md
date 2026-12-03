@@ -1164,66 +1164,90 @@ in [`docs/SOUND_REDESIGN.md`](docs/SOUND_REDESIGN.md).
   reusable track identity, migration, deletion fallback and rapid preset taps
   informed this implementation; its iOS autoplay and device QA cautions remain.
 
-## 20. Future stage — comic library and cloud sync (owner's vision, 2026-12-03)
+## 20. Future stage — comic library, cloud sync and comic-linked chats (owner's vision, refined 2026-12-03)
 
 The owner's next qualitative leap, recorded so future agents can plan for it.
-**Nothing here is decided or started**; it supersedes parts of §3 only when the
-owner green-lights the work.
+**Nothing here is started**; it supersedes parts of §3 only when the owner
+green-lights the work. Refined on 2026-12-03 night: the audio stays bundled
+(streaming is already on demand — the audio-to-cloud idea is cancelled), and
+the library is a **catalog with comic-linked Watcher chats**; the heavier
+"upload and read full comics in-app" idea is deferred until the catalog proves
+itself.
 
-The vision, in the owner's words: the definitive feature would be **a comic
-library** — the reader stores their own comics and reads them in the app. The
-library, the personal presets and all the conversations would then live in the
-cloud (Firebase is the owner's reference choice), with a **no-account mode**
-that keeps everything local exactly as today and simply does not offer the
-library features.
+### 20.1 The refined vision, in the owner's words
 
-What that stage must resolve before a line of code:
+- **Library = catalog.** Entries are metadata plus a cover photo the reader
+  uploads from their own copy (gallery or camera): título, año, artistas
+  (writers/artists, several with roles), editorial, serie o colección,
+  personajes principales, categoría. Filters by artista, categoría, colección
+  y personajes; classic **grid and list views**; tapping an entry opens a
+  detail sheet (big cover + data + Edit) and the edit form is the same
+  component as "add new".
+- **Comic-linked conversations.** A new chat can optionally attach a comic
+  (name + artists + year travel with it), and every library entry has a
+  **"Preguntar al Vigilante"** action that starts exactly that chat. The
+  Watcher then knows which series/creative team it is being asked about — no
+  guessing from a photo — while the anti-spoiler rules stay: the reading
+  position must still be stated or confirmed before any plot context.
+- **AI autofill for new entries.** Type the title and main artists and the
+  Watcher suggests the rest (editorial, serie, personajes, año) — never the
+  photo. Phase 1: model-knowledge autofill through Workers AI, zero extra
+  infrastructure, always presented as suggestions to accept/edit before
+  saving. Phase 2: web enrichment through **marvel.fandom.com's public
+  MediaWiki API** (`api.php?action=opensearch…`, `origin=*`, no key needed);
+  leagueofcomicgeeks.com has no public API. Cite the source; never auto-copy
+  artwork (the cover is the reader's own photo, which keeps the project's
+  copyright posture intact).
+- **Cloud persistence** (Firebase, the owner's reference): Firestore for
+  library entries, conversations (messages as a subcollection), presets and
+  glossary; Storage for cover images only — small and private per account.
+  **No-account mode**: today's app intact, library hidden.
 
-1. **The §3 constraint flip.** "No traditional database, no Firebase" becomes
+### 20.2 Decisions still open before code
+
+1. **Catalog-only confirmed?** The in-app reader (full comic files, paging
+   UI) is deferred — revisit only if the catalog feels incomplete without it.
+   This also settles cost: covers are kilobytes, not gigabytes.
+2. **Categoría vocabulary**: propose edition format (número suelto, tomo,
+   omnibus, manga) — or genre? Decide before the filter ships.
+3. **Firestore model**: `users/{uid}/library/{comicId}` entries,
+   conversations with messages as a subcollection (Firestore's 1 MB doc limit),
+   presets and glossary per user; Storage rules keep covers private to the
+   account.
+4. **The §3 constraint flip.** "No traditional database, no Firebase" becomes
    "Firebase for signed-in users, none for anonymous". The README's "no
-   database" promise and §7's privacy table need a matching rewrite.
-2. **Copyright stays non-negotiable.** The library is personal storage of comics
-   the reader owns, visible only to their account. The app must never
-   distribute, share or precache third-party comic art — the same rule that
-   governs personal Marvel audio today (§10).
-3. **Data model and cost.** Comics are large binaries: Firebase Storage for
-   files + Firestore metadata (series, issue, pages, reading position);
-   conversations, presets and glossary as documents. Decide per-account
-   storage limits, whether original CBZ/PDF or re-encoded pages are stored,
-   and measure Firebase quotas before committing.
-4. **Migration is an import, not a rewrite.** Anonymous-mode data already has
+   database" promise and §7's privacy table get a matching rewrite when the
+   stage starts.
+5. **Copyright stays non-negotiable.** The library is personal storage
+   visible only to the owner's account: never share, never redistribute, and
+   the AI autofill never downloads artwork — the cover photo is always the
+   reader's own.
+6. **Migration is an import, not a rewrite.** Anonymous-mode data already has
    clean serialisable shapes after §18/§19 (conversations, presets,
    `localAudioTracks`); an account import copies them into Firestore and
    IndexedDB stays the offline cache.
-5. **The spoiler policy survives unchanged and gets richer.** The Worker gate
-   keeps the confirmed-position rule; with a library, the position becomes
-   first-class (issue/page known from the reader) but never unlocks future
-   events.
-6. **Auth.** No-account mode = today's app. Account mode = email/Google
+7. **Blaze plan + budget alerts**: the no-cost Storage tier is gone for new
+   projects; verify current Firebase pricing when the stage starts. With
+   covers-only storage the monthly cost is negligible.
+8. **Auth.** No-account mode = today's app. Account mode = email/Google
    sign-in with the library opt-in. No social features are planned.
-7. **Decision point — provider.** Firebase is the owner's reference; note that
-   the app already lives on Cloudflare (Workers), so Cloudflare R2 + D1/KV
-   could serve the same goal with one fewer provider. Decide before building.
-8. **Decision point — audio streaming (owner, 2026-12-03).** The bundled MP3s
-   (~55 MB, 12 music + 6 ambience) could move to cloud storage so the repo and
-   deploys get lighter. Nuance to remember: the service worker already streams
-   audio on demand (`globIgnores: audio/**`) — the weight is in the repo and
-   each deploy, not in the install. Options: Firebase Hosting for the public
-   catalogue (CDN, no per-GB egress, fine for 18 files) vs Firebase Storage
-   (per-GB egress, right for private per-account content like comics) vs
-   Cloudflare R2 (cheapest media egress, second provider). Recommended path:
-   make the audio the **pilot phase** of the whole Storage pipeline (CORS,
-   costs, offline caching, a runtime catalogue JSON with the bundled files as
-   fallback) before the much heavier comics arrive. Verify current Firebase
-   pricing (the no-cost Storage tier is gone for new projects — Blaze with a
-   card is required) and keep the licensing rule: public catalogue files stay
-   credited and redistributable; personal Marvel recordings never upload.
+9. **Comic-linked context vs the shared session**: with comic-linked chats,
+   per-conversation comic context (and per-comic reading position) starts to
+   make sense — revisit §15's shared-session decision when the library lands.
+   The spoiler gate keeps the confirmed-position rule either way: knowing
+   WHICH comic never unlocks plot beyond where the reader stands.
+   Provider-wise, Firebase (the owner's reference) vs Cloudflare R2/D1
+   remains a choice; with covers-only the cost is negligible either way —
+   choose by simplicity. The Worker stays the AI gate, gains the autofill
+   endpoint, and stores nothing.
 
-Suggested order when the stage starts: (0) optional audio-to-cloud pilot (§20.8)
-to validate CORS, costs, offline caching and the runtime catalogue before any
-comic arrives, (1) Firebase project + security rules, (2) optional-account
-shell that leaves the app unchanged, (3) library upload + in-app reader view,
-(4) sync conversations/presets behind the account, (5) Watcher integration
-(page-in-hand without photographing).
+### 20.3 Suggested order
+
+(1) Firebase project + rules + optional sign-in shell (app unchanged), (2)
+library CRUD: add/edit form, grid/list views, detail sheet, filters, covers in
+Storage, (3) comic-linked conversations + "Preguntar al Vigilante", (4) AI
+autofill — model knowledge first, then the marvel.fandom.com MediaWiki
+enrichment, (5) sync conversations/presets behind the account, (6) revisit
+the in-app reader only if still wanted.
 
 
