@@ -33,6 +33,7 @@ export async function handleAsk(
     ? sanitizeUserText(body.translationSummary, 3500)
     : undefined
   const pageDigest = body.pageDigest ? sanitizeUserText(body.pageDigest, 2500) : undefined
+  const comicContext = body.comicContext ? sanitizeUserText(body.comicContext, 800) : undefined
 
   const gate = evaluateAskGate({
     question,
@@ -85,6 +86,7 @@ export async function handleAsk(
       question,
       translationSummary,
       pageDigest,
+      comicContext,
       recentTurns,
       hasImage: Boolean(image),
     }),

@@ -9,6 +9,8 @@ export interface ConversationSummary {
   title: string
   updatedAt: number
   messageCount: number
+  /** Library entry this conversation is linked to, when comic-linked. */
+  comicId?: string
 }
 
 export interface ConversationData extends ConversationSummary {
@@ -39,6 +41,7 @@ function summarize(record: ConversationRecord): ConversationSummary {
     title: record.title,
     updatedAt: record.updatedAt,
     messageCount: record.messages.length,
+    comicId: record.comicId,
   }
 }
 
@@ -194,13 +197,15 @@ export async function deleteConversationWithCleanup(id: string): Promise<void> {
   }
 }
 
-/** Merge pages/digests/sentImages without touching messages or title. */
+/** Merge pages/digests/sentImages/comic link without touching messages or title. */
 export function updateConversation(
   id: string,
   patch: {
     pages?: ConversationPageRecord[]
     digests?: Record<string, string>
     sentImages?: string[]
+    /** `null` removes the link; omitting the field keeps the current one. */
+    comicId?: string | null
   },
 ): Promise<void> {
   return enqueueWrite(id, async () => {
@@ -218,6 +223,7 @@ export function updateConversation(
         pages: patch.pages ?? existing?.pages ?? [],
         digests: patch.digests ?? existing?.digests ?? {},
         sentImages: patch.sentImages ?? existing?.sentImages ?? [],
+        comicId: patch.comicId === null ? undefined : patch.comicId ?? existing?.comicId,
       })
     } catch {
       // Ignore: the attachment still works for this session.

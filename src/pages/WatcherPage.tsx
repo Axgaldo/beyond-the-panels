@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
+  BookMarked,
   Camera,
   Check,
   ImagePlus,
@@ -13,6 +14,7 @@ import {
   Sparkles,
   Trash2,
   History,
+  X,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { evaluateAskGate } from '@shared/policy'
@@ -50,6 +52,8 @@ import { askWatcher, translatePage, warmUpWatcher, WatcherApiError } from '@/wat
 import { watcherErrorCode, watcherErrorKey } from '@/watcher/errors'
 import { getCachedTranslation, putCachedTranslation } from '@/watcher/translationCache'
 import { blobToDataUrl, getPageImage, prepareImage, savePageImage } from '@/watcher/image'
+import { getComic, getComicCover, listComics } from '@/library/comics'
+import type { ComicEntry } from '@/library/types'
 import { useActiveSession, useSessionStore, sessionGlossaryHash } from '@/store/sessions'
 import { usePrefsStore } from '@/store/prefs'
 import { useUsageStore } from '@/store/usage'
@@ -129,6 +133,12 @@ export default function WatcherPage() {
   const threadRef = useRef<HTMLDivElement | null>(null)
   const bootstrappedRef = useRef(false)
   const userTouchedRef = useRef(false)
+  // Object URLs for comic covers must be revoked; the ref always mirrors the
+  // latest URL so a replacement or unmount cannot leak blobs.
+  const comicThumbRef = useRef<string | null>(null)
+  const comicThumbRequestRef = useRef<string | null>(null)
+  const pickerCoversRef = useRef<Record<string, string>>({})
+  const pickerRequestRef = useRef(0)
 
   const [pages, setPages] = useState<PageItem[]>([])
   const [activeKey, setActiveKey] = useState<string | null>(null)
@@ -146,6 +156,11 @@ export default function WatcherPage() {
   const [processingAll, setProcessingAll] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
+  const [comic, setComic] = useState<ComicEntry | null>(null)
+  const [comicThumbUrl, setComicThumbUrl] = useState<string | null>(null)
+  const [comicPickerOpen, setComicPickerOpen] = useState(false)
+  const [pickerComics, setPickerComics] = useState<ComicEntry[]>([])
+  const [pickerCovers, setPickerCovers] = useState<Record<string, string>>({})
   const [searchParams, setSearchParams] = useSearchParams()
 
   pagesRef.current = pages
@@ -171,6 +186,81 @@ export default function WatcherPage() {
     conversationIdRef.current = id
     setConversationId(id)
     return id
+  }
+
+  /**
+   * Load (or clear) the cover thumbnail for the linked comic. The request id is
+   * tracked so a slow cover for a previous comic cannot overwrite a newer one.
+   */
+  const loadComicThumb = async (id: string | null) => {
+    comicThumbRequestRef.current = id
+    const previous = comicThumbRef.current
+    comicThumbRef.current = null
+    setComicThumbUrl(null)
+    if (previous) URL.revokeObjectURL(previous)
+    if (!id) return
+    const blob = await getComicCover(id)
+    if (!blob || comicThumbRequestRef.current !== id) return
+    const url = URL.createObjectURL(blob)
+    comicThumbRef.current = url
+    setComicThumbUrl(url)
+  }
+
+  const revokePickerCovers = () => {
+    for (const url of Object.values(pickerCoversRef.current)) URL.revokeObjectURL(url)
+    pickerCoversRef.current = {}
+    setPickerCovers({})
+  }
+
+  const openComicPicker = () => {
+    setComicPickerOpen(true)
+    const request = ++pickerRequestRef.current
+    void (async () => {
+      const list = await listComics()
+      if (pickerRequestRef.current !== request) return
+      setPickerComics(list)
+      revokePickerCovers()
+      const covers: Record<string, string> = {}
+      for (const entry of list) {
+        if (pickerRequestRef.current !== request) break
+        const blob = await getComicCover(entry.id)
+        if (blob) covers[entry.id] = URL.createObjectURL(blob)
+      }
+      if (pickerRequestRef.current !== request) {
+        for (const url of Object.values(covers)) URL.revokeObjectURL(url)
+        return
+      }
+      pickerCoversRef.current = covers
+      setPickerCovers(covers)
+    })()
+  }
+
+  const closeComicPicker = () => {
+    // Invalidate any in-flight cover load so it cannot create orphan URLs.
+    pickerRequestRef.current += 1
+    setComicPickerOpen(false)
+    revokePickerCovers()
+  }
+
+  const clearComicAttached = () => {
+    setComic(null)
+    void loadComicThumb(null)
+    void updateConversation(currentConversationId(), { comicId: null })
+  }
+
+  /** Link this conversation to a library entry (or detach with `null`). */
+  const attachComic = async (entry: ComicEntry | null) => {
+    if (!entry) {
+      setComic(null)
+      await loadComicThumb(null)
+      void updateConversation(currentConversationId(), { comicId: null })
+      closeComicPicker()
+      return
+    }
+    setComic(entry)
+    await loadComicThumb(entry.id)
+    void updateConversation(currentConversationId(), { comicId: entry.id })
+    closeComicPicker()
   }
 
   const persistPages = (list: PageItem[]) => {
@@ -221,6 +311,7 @@ export default function WatcherPage() {
     pages: ConversationPageRecord[]
     digests: Record<string, string>
     sentImages: string[]
+    comicId?: string
   }) => {
     resetPages()
     setTranslationOpen(false)
@@ -232,6 +323,21 @@ export default function WatcherPage() {
     pagesRef.current = restored
     setPages(restored)
     setActiveKey(restored[0]?.key ?? null)
+    // The comic chip follows the conversation. Resolve after the thread is
+    // restored so a deleted library entry simply leaves the chat unlinked.
+    if (data.comicId) {
+      const entry = await getComic(data.comicId)
+      if (entry) {
+        setComic(entry)
+        await loadComicThumb(entry.id)
+      } else {
+        setComic(null)
+        void loadComicThumb(null)
+      }
+    } else {
+      setComic(null)
+      void loadComicThumb(null)
+    }
   }
 
   useEffect(() => {
@@ -285,8 +391,37 @@ export default function WatcherPage() {
   }, [])
 
   useEffect(() => {
+    // "Preguntar al Vigilante" from the library (?comic=<id>): start a fresh
+    // conversation already linked to that comic. The metadata is confirmed
+    // context, never a reading position, so the spoiler gate still applies.
+    const comicId = searchParams.get('comic')
+    if (!comicId) return
+    userTouchedRef.current = true
+    void (async () => {
+      const entry = await getComic(comicId)
+      if (entry) {
+        resetPages()
+        setMessages([])
+        setTranslationOpen(false)
+        activateConversation(createConversationId())
+        setComic(entry)
+        await loadComicThumb(entry.id)
+        void updateConversation(currentConversationId(), { comicId: entry.id })
+      }
+      setSearchParams({}, { replace: true })
+    })()
+    // Runs once per mount; the param is removed immediately after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
     return () => {
+      // Invalidate in-flight cover loads so they cannot create orphan URLs.
+      comicThumbRequestRef.current = null
+      pickerRequestRef.current += 1
       for (const page of pagesRef.current) URL.revokeObjectURL(page.previewUrl)
+      if (comicThumbRef.current) URL.revokeObjectURL(comicThumbRef.current)
+      for (const url of Object.values(pickerCoversRef.current)) URL.revokeObjectURL(url)
     }
   }, [])
 
@@ -550,11 +685,31 @@ export default function WatcherPage() {
         text: message.role === 'user' ? message.text : message.answer?.answer ?? '',
       }))
 
+      // Reader-confirmed library metadata: it names the work, never a reading
+      // position. The spoiler gate receives the same inputs as before.
+      const comicContext = comic
+        ? [
+            `Título: ${comic.title}`,
+            comic.year ? `Año: ${comic.year}` : '',
+            comic.publisher ? `Editorial: ${comic.publisher}` : '',
+            comic.series ? `Serie/Colección: ${comic.series}` : '',
+            comic.artists.length
+              ? `Artistas: ${comic.artists.map((a) => `${a.name} (${a.role})`).join(', ')}`
+              : '',
+            comic.characters.length ? `Personajes: ${comic.characters.join(', ')}` : '',
+            comic.notes ? `Notas del lector: ${comic.notes}` : '',
+            comic.originalSeries ? `Obra original: ${comic.originalSeries}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : undefined
+
       const response = await askWatcher({
         question,
         image: includeImage && page ? page.dataUrl : undefined,
         translationSummary: requestTranslation,
         pageDigest: includeImage ? undefined : digest,
+        comicContext,
         session: current,
         recentTurns,
       })
@@ -637,6 +792,8 @@ export default function WatcherPage() {
     resetPages()
     setTranslationOpen(false)
     setMessages([])
+    setComic(null)
+    void loadComicThumb(null)
     activateConversation(createConversationId())
     setHistoryOpen(false)
   }
@@ -756,6 +913,47 @@ export default function WatcherPage() {
             </h1>
             <div className="flex shrink-0 items-center gap-2">
               <SpoilerShieldChip />
+              {comic ? (
+                <span className="flex min-w-0 max-w-[30vw] items-center gap-1 rounded-full border border-line/60 bg-white/[0.04] py-0.5 pl-1 pr-0.5 sm:max-w-[15rem]">
+                  {comicThumbUrl ? (
+                    <img
+                      src={comicThumbUrl}
+                      alt={t('library.coverAlt', { title: comic.title })}
+                      className="h-6 w-5 shrink-0 rounded object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-5 shrink-0 items-center justify-center text-comic-yellow">
+                      <BookMarked size={13} />
+                    </span>
+                  )}
+                  <span
+                    className="min-w-0 truncate text-[10px] text-star"
+                    title={t('watcher.comicAttached', { title: comic.title })}
+                  >
+                    {t('watcher.comicAttached', { title: comic.title })}
+                  </span>
+                  <button
+                    type="button"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-mist/50 hover:bg-rose-300/10 hover:text-rose-200"
+                    onClick={clearComicAttached}
+                    aria-label={t('watcher.comicNone')}
+                    title={t('watcher.comicNone')}
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={openComicPicker}
+                  aria-label={t('watcher.attachComic')}
+                  title={t('watcher.attachComic')}
+                >
+                  <BookMarked size={12} />
+                  <span className="hidden min-[430px]:inline">{t('watcher.attachComic')}</span>
+                </button>
+              )}
               {session && (
                 <span
                   className="chip hidden !text-[8.5px] min-[430px]:inline-flex"
@@ -1171,6 +1369,52 @@ export default function WatcherPage() {
             }}
           >
             {t('common.save')}
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={comicPickerOpen}
+        onClose={closeComicPicker}
+        title={t('watcher.comicPicker')}
+        size="sm"
+      >
+        {pickerComics.length === 0 ? (
+          <p className="text-[12px] leading-relaxed text-mist/60">{t('library.empty')}</p>
+        ) : (
+          <ul className="max-h-[55vh] space-y-1 overflow-y-auto">
+            {pickerComics.map((entry) => (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-white/[0.06]"
+                  onClick={() => void attachComic(entry)}
+                >
+                  {pickerCovers[entry.id] ? (
+                    <img
+                      src={pickerCovers[entry.id]}
+                      alt={t('library.coverAlt', { title: entry.title })}
+                      className="h-10 w-8 shrink-0 rounded object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-10 w-8 shrink-0 items-center justify-center rounded bg-white/[0.04] text-comic-yellow">
+                      <BookMarked size={15} />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] text-star">{entry.title}</span>
+                    {entry.year && (
+                      <span className="block text-[10px] text-mist/45">{entry.year}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void attachComic(null)}>
+            {t('watcher.comicNone')}
           </button>
         </div>
       </Modal>

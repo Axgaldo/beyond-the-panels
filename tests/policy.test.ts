@@ -130,6 +130,16 @@ describe('spoiler gate', () => {
     expect(gate.decision).toBe('answer')
   })
 
+  it('answers work-level questions about the linked comic without a page', () => {
+    const gate = evaluateAskGate({
+      question: '¿Quién escribió este cómic y de qué trata?',
+      hasImage: false,
+      hasTranslation: false,
+      session: confirmed({ revealLevel: 'extended' }),
+    })
+    expect(gate.decision).toBe('answer')
+  })
+
   it('still needs a page for deictic questions', () => {
     const gate = evaluateAskGate({
       question: '¿Qué dice esta viñeta?',

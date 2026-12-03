@@ -1,7 +1,14 @@
-import type { AskRequestBody, HealthResponseBody, TranslateRequestBody } from '../../shared/api'
+import type {
+  AskRequestBody,
+  ComicSuggestRequestBody,
+  HealthResponseBody,
+  TranslateRequestBody,
+} from '../../shared/api'
+import { API_ROUTES } from '../../shared/api'
 import { TEXT_MODEL, VISION_MODEL, utcDayKey } from '../../shared/pricing'
 import { APP_LIMITS, TRANSLATION_LANGUAGES, type TranslationLanguage } from '../../shared/types'
 import { handleAsk } from './ask'
+import { handleComicSuggest } from './comics'
 import {
   HttpError,
   apiError,
@@ -127,6 +134,44 @@ export default {
           throw new HttpError(400, 'missing_question', 'A question is required.')
         }
         const response = await handleAsk(env, body as AskRequestBody)
+        return withCors(jsonResponse(response), cors)
+      }
+
+      if (route === API_ROUTES.comicSuggest && request.method === 'POST') {
+        const ip = getClientIp(request)
+        const burst = checkRateLimit(`${ip}:burst`, BURST_LIMIT, BURST_WINDOW_MS)
+        if (!burst.allowed) {
+          return withCors(
+            apiError(429, 'rate_limited', 'Too many requests. Wait a moment before trying again.', {
+              'retry-after': String(burst.retryAfter),
+            }),
+            cors,
+          )
+        }
+
+        const dailyLimit = Number(env.MAX_REQUESTS_PER_DAY_PER_IP ?? '120')
+        const daily = checkRateLimit(`${ip}:${utcDayKey()}`, dailyLimit, 24 * 60 * 60 * 1000)
+        if (!daily.allowed) {
+          return withCors(
+            apiError(429, 'daily_limit', 'This device reached its daily Watcher request limit.', {
+              'retry-after': String(daily.retryAfter),
+            }),
+            cors,
+          )
+        }
+
+        const rawBody = await readJsonBody(request)
+        if (!rawBody || typeof rawBody !== 'object') {
+          throw new HttpError(400, 'invalid_body', 'Expected a JSON object.')
+        }
+
+        // The title check lives in handleComicSuggest too; validating here keeps
+        // the same "missing_*" funnel the other routes use.
+        const body = rawBody as Partial<ComicSuggestRequestBody>
+        if (typeof body.title !== 'string') {
+          throw new HttpError(400, 'missing_title', 'Escribe al menos el título del cómic.')
+        }
+        const response = await handleComicSuggest(env, body as ComicSuggestRequestBody)
         return withCors(jsonResponse(response), cors)
       }
 

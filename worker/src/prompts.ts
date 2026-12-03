@@ -91,6 +91,8 @@ export function buildWatcherUserPrompt(input: {
   question: string
   translationSummary?: string
   pageDigest?: string
+  /** Reader-confirmed library metadata for a comic-linked conversation. */
+  comicContext?: string
   recentTurns?: Array<{ role: 'user' | 'watcher'; text: string }>
   hasImage: boolean
 }): string {
@@ -110,6 +112,16 @@ export function buildWatcherUserPrompt(input: {
   if (input.pageDigest) {
     lines.push('Established notes about the page already analysed (reuse instead of re-reading):')
     lines.push(input.pageDigest)
+    lines.push('')
+  }
+  if (input.comicContext) {
+    lines.push(
+      'The reader linked this conversation to a comic from their own library (reader-confirmed metadata, not a guess):',
+    )
+    lines.push(input.comicContext)
+    lines.push(
+      "Treat it as confirmed CONTEXT: it identifies which work is being discussed. It does NOT unlock plot events beyond the reader's confirmed reading position.",
+    )
     lines.push('')
   }
   if (input.hasImage) {
