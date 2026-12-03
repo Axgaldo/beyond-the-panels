@@ -2,7 +2,7 @@
 
 > Read this before touching the code. It is the working memory of the project:
 > architecture, decisions, status, limitations and the constraints that must not
-> be broken. Last updated: 2026-12-03 (Sound redesign — see §19).
+> be broken. Last updated: 2026-12-03 (Sound redesign + future library vision — see §19–20).
 
 ## 1. What this is
 
@@ -123,7 +123,8 @@ reader's way.
   need OpenAI-style content parts and otherwise answer without seeing the page.
   Do not add providers casually.
 - GitHub Pages hosting via GitHub Actions. No traditional database, no Firebase,
-  no paid infrastructure required.
+  no paid infrastructure required — **for the current local-first stage**. The
+  owner's future library/cloud stage (§20) revisits this when it is green-lit.
 - Client-side preferences/sessions; IndexedDB for images, translations, audio and
   chat history.
 - Do not cache API responses indiscriminately. Ask answers are never cached.
@@ -550,6 +551,10 @@ Manual runtime checks (local browser):
 - Sound redesign desktop preview: preset gallery rendered at 945×860 with two
   columns and no horizontal overflow or console errors. This was a local dev
   visual spot-check, not mobile or real-device QA.
+- Sound redesign mobile viewport check (2026-12-03, agent): production preview
+  at 390×844 and 320×568 — no horizontal overflow, no clipped text, mobile nav
+  clear, copy fully Spanish; one minor nit: the inline "Añadir música a tus
+  presets" link is ~16 px tall. Still not on-device Android/iOS QA.
 - `wrangler deploy` and `/v1/health` succeed on the live Worker.
 
 Performance measurements (2026-12-01, live model):
@@ -1144,5 +1149,51 @@ in [`docs/SOUND_REDESIGN.md`](docs/SOUND_REDESIGN.md).
 - DeepSeek V4.1 Flash provided a static architecture review. Its concerns about
   reusable track identity, migration, deletion fallback and rapid preset taps
   informed this implementation; its iOS autoplay and device QA cautions remain.
+
+## 20. Future stage — comic library and cloud sync (owner's vision, 2026-12-03)
+
+The owner's next qualitative leap, recorded so future agents can plan for it.
+**Nothing here is decided or started**; it supersedes parts of §3 only when the
+owner green-lights the work.
+
+The vision, in the owner's words: the definitive feature would be **a comic
+library** — the reader stores their own comics and reads them in the app. The
+library, the personal presets and all the conversations would then live in the
+cloud (Firebase is the owner's reference choice), with a **no-account mode**
+that keeps everything local exactly as today and simply does not offer the
+library features.
+
+What that stage must resolve before a line of code:
+
+1. **The §3 constraint flip.** "No traditional database, no Firebase" becomes
+   "Firebase for signed-in users, none for anonymous". The README's "no
+   database" promise and §7's privacy table need a matching rewrite.
+2. **Copyright stays non-negotiable.** The library is personal storage of comics
+   the reader owns, visible only to their account. The app must never
+   distribute, share or precache third-party comic art — the same rule that
+   governs personal Marvel audio today (§10).
+3. **Data model and cost.** Comics are large binaries: Firebase Storage for
+   files + Firestore metadata (series, issue, pages, reading position);
+   conversations, presets and glossary as documents. Decide per-account
+   storage limits, whether original CBZ/PDF or re-encoded pages are stored,
+   and measure Firebase quotas before committing.
+4. **Migration is an import, not a rewrite.** Anonymous-mode data already has
+   clean serialisable shapes after §18/§19 (conversations, presets,
+   `localAudioTracks`); an account import copies them into Firestore and
+   IndexedDB stays the offline cache.
+5. **The spoiler policy survives unchanged and gets richer.** The Worker gate
+   keeps the confirmed-position rule; with a library, the position becomes
+   first-class (issue/page known from the reader) but never unlocks future
+   events.
+6. **Auth.** No-account mode = today's app. Account mode = email/Google
+   sign-in with the library opt-in. No social features are planned.
+7. **Decision point — provider.** Firebase is the owner's reference; note that
+   the app already lives on Cloudflare (Workers), so Cloudflare R2 + D1/KV
+   could serve the same goal with one fewer provider. Decide before building.
+
+Suggested order when the stage starts: (1) Firebase project + security
+rules, (2) optional-account shell that leaves the app unchanged, (3) library
+upload + in-app reader view, (4) sync conversations/presets behind the
+account, (5) Watcher integration (page-in-hand without photographing).
 
 

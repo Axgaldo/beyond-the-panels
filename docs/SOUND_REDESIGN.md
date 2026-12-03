@@ -113,6 +113,11 @@ spot-check at 945×860 (two-column gallery, no horizontal overflow or console
 errors). Personal-file import/persistence and real mobile-device playback still
 need hands-on QA.
 
+Follow-up (2026-12-03, agent): a production-preview viewport check at 390×844
+and 320×568 found no horizontal overflow, no clipped text and no nav overlap,
+with fully Spanish copy. The inline "Añadir música a tus presets" link is only
+~16 px tall (minor touch-target nit). On-device Android/iOS checks remain.
+
 Run:
 
 ```powershell
