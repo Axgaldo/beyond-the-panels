@@ -78,7 +78,7 @@ export default function UsagePage() {
       />
 
       <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-        <section className="panel rounded-[26px] p-6">
+        <section className="panel min-w-0 rounded-[26px] p-6">
           <div className="flex flex-wrap items-center gap-6">
             <div className="relative h-[132px] w-[132px] shrink-0">
               <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
@@ -156,7 +156,7 @@ export default function UsagePage() {
           )}
         </section>
 
-        <section className="panel rounded-[26px] p-6">
+        <section className="panel min-w-0 rounded-[26px] p-6">
           <div className="flex items-center justify-between">
             <p className="eyebrow eyebrow-cyan">{t('usage.requests')}</p>
             <span className="chip !py-0.5 !text-[8.5px]">
@@ -215,7 +215,7 @@ export default function UsagePage() {
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className="panel rounded-[26px] p-6">
+        <section className="panel min-w-0 rounded-[26px] p-6">
           <div className="flex items-center gap-2">
             <Sparkles size={14} className="text-cyan-200" />
             <p className="eyebrow eyebrow-cyan">{t('usage.perRequest')}</p>
@@ -243,7 +243,7 @@ export default function UsagePage() {
           )}
         </section>
 
-        <section className="panel rounded-[26px] p-6">
+        <section className="panel min-w-0 rounded-[26px] p-6">
           <div className="flex items-center justify-between">
             <p className="eyebrow">{t('usage.model')}</p>
             <span className="chip !py-0.5 !text-[8.5px]">{t('usage.pricing')} {MODEL_PRICING.pricingVersion}</span>

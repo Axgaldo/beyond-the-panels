@@ -1,7 +1,7 @@
 {
   "name": "beyond-the-panels",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.1.0",
   "type": "module",
   "description": "An immersive cosmic companion for reading Marvel comics: ambient soundscapes and a spoiler-safe multimodal Watcher.",
   "engines": {

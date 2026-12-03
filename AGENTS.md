@@ -36,7 +36,7 @@ reader's way.
 
 ## 2. Status at a glance
 
-- Version: `0.1.0`.
+- Version: `2.1.0`.
 - Frontend: functional, responsive, PWA-ready, builds successfully; live on
   GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
   GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
@@ -56,6 +56,18 @@ reader's way.
   build, licence, PWA), Settings links to the repository and GitHub profile, the
   build version injected from `package.json` (`__APP_VERSION__` →
   `src/lib/appInfo.ts`), and `docs/MUSIC_PIPELINE.md`.
+- **Mobile Home pass (2026-12-03, night):** version is now `2.1.0` and every
+  commit must bump it (§16). The real overflow was a long conversation title in
+  "Chats recientes": the route wrapper is a column flex, so the page root grew to
+  its min-content width and pushed the 412 px page to ~526 px (cards cut, fixed
+  tab bar off screen). Root fix: `.page-enter > *` gets `min-width: 0`, the Home
+  root is `w-full min-w-0`, and the Usage grid items are `min-w-0` (it had the
+  same overflow at 360 px). On phones the Home portal cards are now short
+  horizontal rows (icon, title, two-line summary, arrow) instead of two 188 px
+  artworks, so the cards + recent chats + tab bar fit on one screen at 412×915
+  and 360×740. `html`/`body` clip horizontal overflow (`overflow-x: clip`, no
+  scroll container), `text-size-adjust` is pinned and `touch-action:
+  manipulation` removes accidental double-tap zoom while keeping pinch zoom.
 - **Direction change (2026-12-02, evening):** the owner wants the app
   **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
   user-friendliness as the top priority. A live audit on the production build
@@ -507,6 +519,16 @@ named artists or protected themes; personal Marvel tracks remain local-only.
 - **Layout:** mobile first. Sound is preset-first; detailed controls live in the
   mixer sheet or preset editor; no dashboard of stats. The Watcher is one workspace:
   page first, then Translate/Ask on the same page.
+- **Mobile viewport:** pages must fit a 412×915 and a 360×740 phone without
+  pushing the fixed tab bar out of view. `html`/`body` clip horizontal overflow
+  with `overflow-x: clip` (never widen the layout viewport with decoration
+  outside an `overflow-hidden` panel). The route wrapper is a column flex:
+  `.page-enter > *` is `min-width: 0`, and any grid/flex child that holds
+  non-wrapping text (chat titles, chips) needs `min-w-0` too — a long Home chat
+  title once widened the whole page to ~526 px on a 412 px phone. `body` keeps
+  `touch-action: manipulation` so double taps do not leave the app zoomed. The
+  Home cards collapse to short horizontal rows below `sm`; keep that compact
+  variant when editing them.
 - **Demo honesty:** a slot with no audio shows a Demo chip and opens the audio
   library instead of pretending to play. The page-level Demo banner only appears
   when every slot is empty.
@@ -729,6 +751,12 @@ Commits are local. Suggested grouping for future work:
 
 Always run `npm run typecheck`, `npm test` and `npm run build` before committing
 changes that touch runtime code. Do not push.
+
+**Every commit bumps the app version** (owner rule, 2026-12-03). Raise `version`
+in `package.json` — minor for user-visible features, patch for fixes — and keep
+`package-lock.json` (the two root entries) and the README version badge in sync.
+`__APP_VERSION__` reads `package.json`, so this is the version the reader sees in
+Settings. Do not commit a change without the bump.
 
 ## 17. Handover — open bugs and pending work (2026-12-02)
 

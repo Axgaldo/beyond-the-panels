@@ -1,6 +1,6 @@
 # Beyond the Panels
 
-[![Version](https://img.shields.io/badge/version-v0.1.0-ffcd4a?style=flat-square)](https://github.com/Axgaldo/beyond-the-panels)
+[![Version](https://img.shields.io/badge/version-v2.1.0-ffcd4a?style=flat-square)](https://github.com/Axgaldo/beyond-the-panels)
 [![Live](https://img.shields.io/badge/live-GitHub%20Pages-ff5c9d?style=flat-square)](https://axgaldo.github.io/beyond-the-panels/)
 [![Pages build](https://img.shields.io/github/actions/workflow/status/Axgaldo/beyond-the-panels/deploy.yml?branch=main&label=pages%20build&style=flat-square)](https://github.com/Axgaldo/beyond-the-panels/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f7f0e2?style=flat-square)](LICENSE)

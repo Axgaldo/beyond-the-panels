@@ -44,6 +44,12 @@
     background: var(--color-void);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    /* Keep decorative overflow from widening the layout viewport on phones
+       (Chrome widens the viewport instead of clipping it, which reads as a
+       zoomed page with the fixed tab bar pushed off screen). */
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -57,7 +63,13 @@
     font-family: var(--font-sans);
     font-size: 15px;
     line-height: 1.55;
+    /* `clip` does not create the scroll container that `hidden` does, so the
+       fixed tab bar keeps anchoring to the viewport on mobile browsers. */
     overflow-x: hidden;
+    overflow-x: clip;
+    /* Pinch zoom stays available; double-tap zoom does not. An accidental
+       double tap on a card or tab used to leave the page zoomed in. */
+    touch-action: manipulation;
   }
 
   #root {
@@ -985,6 +997,14 @@
 @layer utilities {
   .page-enter {
     animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* The page wrapper is a column flex container, so every route root is a flex
+     item whose automatic minimum size is its min-content width. One long,
+     non-wrapping text (e.g. a Home chat title) would otherwise widen the whole
+     page past the phone viewport, pushing fixed bars off screen. */
+  .page-enter > * {
+    min-width: 0;
   }
 
   .animate-pulse-soft {
