@@ -1204,10 +1204,26 @@ What that stage must resolve before a line of code:
 7. **Decision point — provider.** Firebase is the owner's reference; note that
    the app already lives on Cloudflare (Workers), so Cloudflare R2 + D1/KV
    could serve the same goal with one fewer provider. Decide before building.
+8. **Decision point — audio streaming (owner, 2026-12-03).** The bundled MP3s
+   (~55 MB, 12 music + 6 ambience) could move to cloud storage so the repo and
+   deploys get lighter. Nuance to remember: the service worker already streams
+   audio on demand (`globIgnores: audio/**`) — the weight is in the repo and
+   each deploy, not in the install. Options: Firebase Hosting for the public
+   catalogue (CDN, no per-GB egress, fine for 18 files) vs Firebase Storage
+   (per-GB egress, right for private per-account content like comics) vs
+   Cloudflare R2 (cheapest media egress, second provider). Recommended path:
+   make the audio the **pilot phase** of the whole Storage pipeline (CORS,
+   costs, offline caching, a runtime catalogue JSON with the bundled files as
+   fallback) before the much heavier comics arrive. Verify current Firebase
+   pricing (the no-cost Storage tier is gone for new projects — Blaze with a
+   card is required) and keep the licensing rule: public catalogue files stay
+   credited and redistributable; personal Marvel recordings never upload.
 
-Suggested order when the stage starts: (1) Firebase project + security
-rules, (2) optional-account shell that leaves the app unchanged, (3) library
-upload + in-app reader view, (4) sync conversations/presets behind the
-account, (5) Watcher integration (page-in-hand without photographing).
+Suggested order when the stage starts: (0) optional audio-to-cloud pilot (§20.8)
+to validate CORS, costs, offline caching and the runtime catalogue before any
+comic arrives, (1) Firebase project + security rules, (2) optional-account
+shell that leaves the app unchanged, (3) library upload + in-app reader view,
+(4) sync conversations/presets behind the account, (5) Watcher integration
+(page-in-hand without photographing).
 
 
