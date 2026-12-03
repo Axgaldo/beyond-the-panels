@@ -48,7 +48,10 @@ export function PwaBanners() {
   return (
     <>
       {!online && (
-        <div className="fixed inset-x-0 top-16 z-[70] flex items-center justify-center gap-2 border-b border-amber-300/15 bg-[rgba(30,20,8,0.9)] px-4 py-2 text-[11px] font-medium tracking-wide text-amber-100 backdrop-blur-xl">
+        // In-flow, right under the sticky header: it pushes the page down
+        // instead of covering the title (and the Watcher's flex column
+        // simply shrinks by one row).
+        <div className="-mx-3 mb-3 flex items-center justify-center gap-2 border-b border-amber-300/15 bg-[rgba(30,20,8,0.9)] px-4 py-2 text-[11px] font-medium tracking-wide text-amber-100 sm:-mx-5 lg:-mx-7">
           <WifiOff size={13} />
           {t('errors.offline')}
         </div>

@@ -5,7 +5,6 @@ import { CosmicBackground } from '@/components/CosmicBackground'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { NowPlayingBar } from '@/components/NowPlayingBar'
 import { MixerSheet } from '@/audio/MixerSheet'
-import { PwaBanners } from '@/components/PwaBanners'
 import { Sigil } from '@/components/Sigil'
 import { ToastViewport } from '@/components/ToastViewport'
 import { useAudioStore } from '@/audio/store'
@@ -56,7 +55,6 @@ export default function App() {
     <>
       <CosmicBackground />
       <ToastViewport />
-      <PwaBanners />
       <AppShell>
         <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>

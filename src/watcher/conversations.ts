@@ -130,6 +130,70 @@ export function drainConversationWrites(id: string): Promise<void> {
   return enqueueWrite(id, async () => {})
 }
 
+/** "14:32" today, otherwise "3 dic" — the chat list row format. */
+export function formatConversationDate(timestamp: number): string {
+  const date = new Date(timestamp)
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) {
+    // The app is Spanish-only: force the 24-hour es format instead of the
+    // browser's default, which may render "1:30 PM".
+    return date.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+  }
+  return date.toLocaleDateString('es', { day: 'numeric', month: 'short' })
+}
+
+/** Rename a conversation without touching its messages or its list order. */
+export function renameConversation(id: string, title: string): Promise<void> {
+  const clean = title.trim().slice(0, 64)
+  if (!clean) return Promise.resolve()
+  return enqueueWrite(id, async () => {
+    const db = getDb()
+    if (!db) return
+    try {
+      const existing = await db.conversations.get(id)
+      if (!existing) return
+      await db.conversations.put({ ...existing, title: clean })
+    } catch {
+      // Ignore: the rename is cosmetic.
+    }
+  })
+}
+
+/**
+ * Delete a conversation and, as a follow-up, any page image it attached that
+ * no other conversation uses, together with its cached translations. Before
+ * this, deleted chats left their blobs in IndexedDB until "Clear images".
+ */
+export async function deleteConversationWithCleanup(id: string): Promise<void> {
+  const db = getDb()
+  if (!db) return
+  let pageIds: string[] = []
+  await enqueueWrite(id, async () => {
+    try {
+      const record = await db.conversations.get(id)
+      pageIds = (record?.pages ?? []).map((page) => page.imageId)
+      await db.conversations.delete(id)
+    } catch {
+      // Ignore: the list refresh still drops it from the UI.
+    }
+  })
+  if (pageIds.length === 0) return
+  try {
+    const remaining = await db.conversations.toArray()
+    const referenced = new Set<string>()
+    for (const record of remaining) {
+      for (const page of record.pages ?? []) referenced.add(page.imageId)
+    }
+    const orphaned = pageIds.filter((imageId) => !referenced.has(imageId))
+    for (const imageId of orphaned) {
+      await db.images.delete(imageId)
+      await db.translations.where('imageId').equals(imageId).delete()
+    }
+  } catch {
+    // Best effort: blobs may remain until "Clear images" in Settings.
+  }
+}
+
 /** Merge pages/digests/sentImages without touching messages or title. */
 export function updateConversation(
   id: string,

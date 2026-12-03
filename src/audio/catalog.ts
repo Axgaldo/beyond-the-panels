@@ -201,6 +201,7 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
     id: 'council',
     name: 'Consejo de mundos',
     description: 'Drama, espacio exterior y viento.',
+    image: 'images/presets/council.webp',
     musicId: 'drama-weight-of-worlds',
     ambience: [
       { id: 'ambience-space', volume: 0.5 },
@@ -211,6 +212,7 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
     id: 'storm',
     name: 'Tormenta en el confín',
     description: 'Tensión, lluvia y viento lejano.',
+    image: 'images/presets/storm.webp',
     musicId: 'tension-unseen-pressure',
     ambience: [
       { id: 'ambience-rain', volume: 0.6 },
@@ -221,6 +223,7 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
     id: 'campfire',
     name: 'Interludio junto al fuego',
     description: 'Fuego cálido entre árboles.',
+    image: 'images/presets/campfire.webp',
     musicId: 'comedy-cosmic-mishap',
     ambience: [
       { id: 'ambience-fire', volume: 0.6 },
@@ -231,6 +234,7 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
     id: 'ascent',
     name: 'Ascensión',
     description: 'Épico, viento y espacio.',
+    image: 'images/presets/ascent.webp',
     musicId: 'epic-ascent-beyond',
     ambience: [
       { id: 'ambience-wind', volume: 0.4 },
@@ -241,6 +245,7 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
     id: 'investigation',
     name: 'La investigación silenciosa',
     description: 'Misterio, ciudad y lluvia.',
+    image: 'images/presets/investigation.webp',
     musicId: 'mystery-glass-nebula',
     ambience: [
       { id: 'ambience-city', volume: 0.45 },
@@ -251,6 +256,7 @@ export const AUDIO_PRESETS: readonly AudioPreset[] = [
     id: 'frontier',
     name: 'Frontera lejana',
     description: 'Aventura, bosque y viento.',
+    image: 'images/presets/frontier.webp',
     musicId: 'adventure-vector-prime',
     ambience: [
       { id: 'ambience-forest', volume: 0.45 },

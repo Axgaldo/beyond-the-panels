@@ -6,6 +6,7 @@ import {
   ImagePlus,
   Loader2,
   Paperclip,
+  Pencil,
   Plus,
   RefreshCcw,
   ScanText,
@@ -13,7 +14,7 @@ import {
   Trash2,
   History,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { evaluateAskGate } from '@shared/policy'
 import {
   LANGUAGE_NAMES,
@@ -34,11 +35,13 @@ import { questionNeedsVision } from '@/watcher/vision'
 import {
   appendMessageToConversation,
   createConversationId,
-  deleteConversation,
+  deleteConversationWithCleanup,
   drainConversationWrites,
   ensureConversation,
+  formatConversationDate,
   listConversations,
   loadConversation,
+  renameConversation,
   updateConversation,
   type ConversationPageRecord,
   type ConversationSummary,
@@ -53,15 +56,6 @@ import { useUsageStore } from '@/store/usage'
 import { notify } from '@/store/toast'
 
 type PageStatus = 'ready' | 'translating' | 'done' | 'error'
-
-function formatConversationDate(timestamp: number): string {
-  const date = new Date(timestamp)
-  const now = new Date()
-  if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  }
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-}
 
 interface PageItem {
   key: string
@@ -124,7 +118,6 @@ export default function WatcherPage() {
   const galleryRef = useRef<HTMLInputElement | null>(null)
   const cameraRef = useRef<HTMLInputElement | null>(null)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
-  const pageEndRef = useRef<HTMLDivElement | null>(null)
   const pagesRef = useRef<PageItem[]>([])
   const digestsRef = useRef<Record<string, string>>({})
   const lastSentImageRef = useRef<Set<string>>(new Set())
@@ -145,12 +138,15 @@ export default function WatcherPage() {
   const [conversationId, setConversationId] = useState<string>('')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [chatFilter, setChatFilter] = useState('')
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
   const sendingRef = useRef(false)
   const [processingAll, setProcessingAll] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   pagesRef.current = pages
 
@@ -269,6 +265,23 @@ export default function WatcherPage() {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  useEffect(() => {
+    // A "recent chats" deep link from Home (?chat=<id>): open that
+    // conversation instead of the most recent one, then drop the param so a
+    // later reload returns to normal behaviour.
+    const chatId = searchParams.get('chat')
+    if (!chatId) return
+    userTouchedRef.current = true
+    void (async () => {
+      await drainConversationWrites(chatId)
+      const data = await loadConversation(chatId)
+      if (data) await applyConversation(data)
+      setSearchParams({}, { replace: true })
+    })()
+    // Runs once per mount; the param is removed immediately after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -640,7 +653,8 @@ export default function WatcherPage() {
   }
 
   const removeConversation = async (id: string) => {
-    await deleteConversation(id)
+    // The queued delete also removes page images no other conversation uses.
+    await deleteConversationWithCleanup(id)
     const rest = await listConversations()
     setConversations(rest)
     if (id !== conversationIdRef.current) return
@@ -655,12 +669,20 @@ export default function WatcherPage() {
     startConversation()
   }
 
+  const visibleConversations = chatFilter.trim()
+    ? conversations.filter((conversation) =>
+        conversation.title.toLowerCase().includes(chatFilter.trim().toLowerCase()),
+      )
+    : conversations
+
   const conversationItems = (
     <ul className="space-y-0.5">
-      {conversations.length === 0 && (
-        <li className="px-2 py-3 text-[11px] text-mist/45">{t('watcher.noChats')}</li>
+      {visibleConversations.length === 0 && (
+        <li className="px-2 py-3 text-[11px] text-mist/45">
+          {conversations.length === 0 ? t('watcher.noChats') : t('common.noResults')}
+        </li>
       )}
-      {conversations.map((conversation) => (
+      {visibleConversations.map((conversation) => (
         <li
           key={conversation.id}
           className={`flex items-center gap-0.5 rounded-lg ${
@@ -681,8 +703,18 @@ export default function WatcherPage() {
           </button>
           <button
             type="button"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-mist/35 hover:bg-cyan-300/10 hover:text-cyan-200"
+            aria-label={t('watcher.renameChat')}
+            title={t('watcher.renameChat')}
+            onClick={() => setRenaming({ id: conversation.id, title: conversation.title })}
+          >
+            <Pencil size={11} />
+          </button>
+          <button
+            type="button"
             className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-mist/35 hover:bg-rose-300/10 hover:text-rose-200"
             aria-label={t('watcher.deleteChat')}
+            title={t('watcher.deleteChat')}
             onClick={() => void removeConversation(conversation.id)}
           >
             <Trash2 size={12} />
@@ -705,6 +737,14 @@ export default function WatcherPage() {
               <Plus size={12} />
               {t('watcher.newChat')}
             </button>
+            <input
+              type="search"
+              value={chatFilter}
+              onChange={(event) => setChatFilter(event.target.value)}
+              placeholder={t('watcher.chatSearch')}
+              className="field mt-1 !min-h-9 !py-1.5 !text-[11px]"
+              aria-label={t('watcher.chatSearch')}
+            />
             <div className="mt-1 min-h-0 flex-1 overflow-y-auto">{conversationItems}</div>
           </div>
         </aside>
@@ -977,10 +1017,17 @@ export default function WatcherPage() {
         </div>
       )}
 
-      <section className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
+      <section className="panel relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {/* The Watcher watches over the thread itself: a faint cosmic eye. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center opacity-[0.08]"
+        >
+          <Sigil size={260} />
+        </span>
         <div
           ref={threadRef}
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+          className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
         >
           {visibleMessages.length === 0 && !thinking && (
             <div className="flex flex-col items-center justify-center px-2 py-6 text-center">
@@ -1022,10 +1069,9 @@ export default function WatcherPage() {
               {t('ask.thinking')}
             </div>
           )}
-          <div ref={pageEndRef} />
         </div>
 
-        <div className="border-t border-line/50 p-3">
+        <div className="relative z-10 border-t border-line/50 p-3">
           <div className="flex items-end gap-1.5">
             <button
               type="button"
@@ -1080,7 +1126,53 @@ export default function WatcherPage() {
           <Plus size={12} />
           {t('watcher.newChat')}
         </button>
+        <input
+          type="search"
+          value={chatFilter}
+          onChange={(event) => setChatFilter(event.target.value)}
+          placeholder={t('watcher.chatSearch')}
+          className="field mt-2 !min-h-9 !py-1.5 !text-[11px]"
+          aria-label={t('watcher.chatSearch')}
+        />
         <div className="mt-2 max-h-[55vh] overflow-y-auto">{conversationItems}</div>
+      </Modal>
+
+      <Modal
+        open={renaming !== null}
+        onClose={() => setRenaming(null)}
+        title={t('watcher.renameChat')}
+        size="sm"
+      >
+        <input
+          className="field"
+          value={renaming?.title ?? ''}
+          onChange={(event) =>
+            setRenaming((current) => (current ? { ...current, title: event.target.value } : current))
+          }
+          maxLength={64}
+          placeholder={t('watcher.untitled')}
+          aria-label={t('watcher.renameChat')}
+        />
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRenaming(null)}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!renaming?.title.trim()}
+            onClick={() => {
+              if (!renaming) return
+              const target = renaming
+              setRenaming(null)
+              void renameConversation(target.id, target.title).then(async () => {
+                setConversations(await listConversations())
+              })
+            }}
+          >
+            {t('common.save')}
+          </button>
+        </div>
       </Modal>
 
       <Modal

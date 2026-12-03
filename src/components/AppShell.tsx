@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AudioLines, Eye, House, Settings2 } from 'lucide-react'
 import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from './Sigil'
+import { PwaBanners } from './PwaBanners'
 
 interface NavItem {
   to: string
@@ -156,6 +157,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             : 'mx-auto w-full max-w-[var(--page-width)] px-3 pb-32 pt-4 sm:px-5 sm:pt-6 lg:px-7 lg:pb-24 lg:pt-7'
         }
       >
+        {/* First in flow: the offline banner (when shown) pushes content down
+            instead of overlaying it, and the Watcher's flex column shrinks. */}
+        <PwaBanners />
         {children}
       </main>
 
