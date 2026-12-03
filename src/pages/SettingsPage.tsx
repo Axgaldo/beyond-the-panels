@@ -32,6 +32,8 @@ import { useI18n, type MessageKey } from '@/i18n'
 import { isFirebaseConfigured } from '@/firebase/client'
 import { useAuthStore } from '@/store/auth'
 import { syncLibrary } from '@/library/cloud'
+import { syncConversations } from '@/watcher/conversationCloud'
+import { syncPresets } from '@/audio/presetCloud'
 import { PageHeader } from '@/components/PageHeader'
 import { Modal } from '@/components/Modal'
 import { AudioSlider } from '@/components/AudioSlider'
@@ -94,17 +96,30 @@ export default function SettingsPage() {
     setSyncing(true)
     setSyncResult(null)
     try {
-      const { pulled, pushed } = await syncLibrary()
+      // Library, chats and presets sync sequentially so their writes never
+      // interleave; every domain reports its own counts and failures are
+      // contained per domain (a broken one does not abort the others).
+      let pulled = 0
+      let pushed = 0
+      const library = await syncLibrary()
+      pulled += library.pulled
+      pushed += library.pushed
+      const conversations = await syncConversations()
+      pulled += conversations.pulled
+      pushed += conversations.pushed
+      const presets = await syncPresets()
+      if (presets.pulled) pulled += 1
+      if (presets.pushed) pushed += 1
       const total = pulled + pushed
       setSyncResult(
         total === 0
-          ? t('account.syncNone')
-          : total === 1
+          ? t('account.syncDoneAll')
+          : pulled + pushed === 1
             ? t('account.syncDoneOne')
             : t('account.syncDoneCount', { pulled, pushed }),
       )
     } catch {
-      setSyncResult(t('errors.comicLookup'))
+      setSyncResult(t('errors.syncFailed'))
     } finally {
       setSyncing(false)
     }
@@ -379,7 +394,7 @@ export default function SettingsPage() {
                       disabled={authBusy || syncing}
                     >
                       {syncing ? <Loader2 size={12} className="animate-spin" /> : <CloudUpload size={12} />}
-                      {syncing ? t('account.syncWorking') : t('account.syncLibrary')}
+                      {syncing ? t('account.syncWorking') : t('account.syncAll')}
                     </button>
                     {syncResult && (
                       <span className="min-w-0 flex-1 truncate text-right text-[10px] text-mist/60">

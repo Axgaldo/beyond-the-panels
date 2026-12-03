@@ -1297,5 +1297,19 @@ the in-app reader only if still wanted.
   `docs/FIREBASE_SETUP.md`. **Add-new flow priority (confirmed by the
   owner):** scan ISBN (barcode, EAN-13) > type ISBN > search by title with
   optional artists/year > manual entry.
+- **Conversations + presets sync (2026-12-03, DeepSeek subagents).**
+  Ajustes → Cuenta → "Sincronizar todo" now merges library, conversations and
+  preset mixes sequentially with one result line. Conversations: Firestore
+  meta doc + `messages` subcollection, page photos in Storage
+  (`users/{uid}/pages/{imageId}`), per-write cloud mirrors inside the local
+  write queue, and a **tombstone doc** (`users/{uid}/tombstones/conversations`)
+  so a stale device cannot resurrect a chat deleted elsewhere. Presets: one
+  last-write-wins doc (`users/{uid}/audio/presets`) stamped by a new
+  `presetsUpdatedAt` in `btp.audio`; personal audio FILE blobs and playback
+  state stay device-local by design. The Firestore/Storage rules in
+  `docs/FIREBASE_SETUP.md` cover every path (Firestore rules do NOT cascade
+  into subcollections — each block is explicit). Known v1 caveats: the open
+  Watcher page does not refresh its chat list after a sync (navigation does);
+  a first-ever push reports one redundant pull (monotonic stamp warm-up).
 
 

@@ -43,6 +43,8 @@ interface AudioState {
   customPresets: AudioPreset[]
   presetOverrides: Record<string, AudioPreset>
   hasSavedMix: boolean
+  /** Sync stamp for the cloud preset mix; 0 means never edited or synced. */
+  presetsUpdatedAt: number
 
   init: () => Promise<void>
   playTrack: (id: string) => Promise<void>
@@ -103,6 +105,7 @@ export const useAudioStore = create<AudioState>()(
       customPresets: [],
       presetOverrides: {},
       hasSavedMix: false,
+      presetsUpdatedAt: 0,
 
       async init() {
         if (initialized) return
@@ -295,6 +298,7 @@ export const useAudioStore = create<AudioState>()(
           set((state) => ({
             presetOverrides: { ...state.presetOverrides, [preset.id]: preset },
             presetId: wasActive ? null : state.presetId,
+            presetsUpdatedAt: Date.now(),
           }))
           if (wasActive) void get().applyPreset(preset.id)
           return
@@ -305,6 +309,7 @@ export const useAudioStore = create<AudioState>()(
             preset,
           ],
           presetId: wasActive ? null : state.presetId,
+          presetsUpdatedAt: Date.now(),
         }))
         if (wasActive) void get().applyPreset(preset.id)
       },
@@ -314,6 +319,7 @@ export const useAudioStore = create<AudioState>()(
         set((state) => ({
           customPresets: state.customPresets.filter((preset) => preset.id !== id),
           presetId: state.presetId === id ? null : state.presetId,
+          presetsUpdatedAt: Date.now(),
         }))
       },
 
@@ -322,7 +328,11 @@ export const useAudioStore = create<AudioState>()(
         set((state) => {
           const presetOverrides = { ...state.presetOverrides }
           delete presetOverrides[id]
-          return { presetOverrides, presetId: wasActive ? null : state.presetId }
+          return {
+            presetOverrides,
+            presetId: wasActive ? null : state.presetId,
+            presetsUpdatedAt: Date.now(),
+          }
         })
         if (wasActive) void get().applyPreset(id)
       },
@@ -465,6 +475,7 @@ export const useAudioStore = create<AudioState>()(
         ambience: state.ambience,
         customPresets: state.customPresets,
         presetOverrides: state.presetOverrides,
+        presetsUpdatedAt: state.presetsUpdatedAt,
       }),
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<AudioState>

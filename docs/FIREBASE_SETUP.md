@@ -40,7 +40,9 @@ without the account section — nothing breaks.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Everything lives under the user's own document tree.
+    // Everything lives under the user's own document tree. NOTE: Firestore
+    // rules do NOT cascade into subcollections — each path needs its own
+    // match block.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
 
@@ -53,7 +55,13 @@ service cloud.firestore {
           allow read, write: if request.auth != null && request.auth.uid == uid;
         }
       }
-      match /presets/{presetId} {
+      match /audio/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+      match /presets/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+      match /tombstones/{docId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
     }
@@ -61,8 +69,9 @@ service cloud.firestore {
 }
 ```
 
-The `conversations`/`presets` blocks are prepared for §20.3 item 5 and are
-harmless until data lands there.
+`audio` holds the preset mixes (last-write-wins with a sync timestamp),
+`tombstones` records deleted conversations so a stale device cannot resurrect
+a chat another device deleted. The `presets` block is kept for future shapes.
 
 ## 4. Storage rules (paste in Storage → Rules → Publish)
 
@@ -72,6 +81,16 @@ service firebase.storage {
   match /b/{bucket}/o {
     // Covers are private to their owner: users/{uid}/comics/{comicId}.
     match /users/{uid}/comics/{comicId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == uid
+                            && request.resource.size < 3 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Comic page photos shared by conversations: users/{uid}/pages/{imageId}.
+    match /users/{uid}/pages/{imageId} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null
                             && request.auth.uid == uid

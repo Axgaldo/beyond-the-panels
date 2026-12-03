@@ -1,5 +1,10 @@
 import { getDb, type ConversationPageRecord, type ConversationRecord } from '@/lib/db'
 import type { ChatMessage } from './chatTypes'
+import {
+  mirrorConversationDelete,
+  mirrorConversationMessage,
+  mirrorConversationMeta,
+} from './conversationMirror'
 import { enqueueWrite } from './writeQueue'
 
 export type { ConversationPageRecord }
@@ -95,6 +100,9 @@ export function saveConversation(id: string, messages: ChatMessage[]): Promise<v
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       })
+      // Cloud mirror runs inside the queue: it follows the local write and
+      // never blocks the caller (best effort, no-op when signed out).
+      void mirrorConversationMeta(id)
     } catch {
       // The chat stays usable in memory.
     }
@@ -122,6 +130,7 @@ export function appendMessageToConversation(id: string, message: ChatMessage): P
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       })
+      void mirrorConversationMessage(id, message)
     } catch {
       // The chat stays usable in memory.
     }
@@ -156,6 +165,7 @@ export function renameConversation(id: string, title: string): Promise<void> {
       const existing = await db.conversations.get(id)
       if (!existing) return
       await db.conversations.put({ ...existing, title: clean })
+      void mirrorConversationMeta(id)
     } catch {
       // Ignore: the rename is cosmetic.
     }
@@ -176,6 +186,7 @@ export async function deleteConversationWithCleanup(id: string): Promise<void> {
       const record = await db.conversations.get(id)
       pageIds = (record?.pages ?? []).map((page) => page.imageId)
       await db.conversations.delete(id)
+      void mirrorConversationDelete(id, pageIds)
     } catch {
       // Ignore: the list refresh still drops it from the UI.
     }
@@ -225,8 +236,46 @@ export function updateConversation(
         sentImages: patch.sentImages ?? existing?.sentImages ?? [],
         comicId: patch.comicId === null ? undefined : patch.comicId ?? existing?.comicId,
       })
+      void mirrorConversationMeta(id)
     } catch {
       // Ignore: the attachment still works for this session.
+    }
+  })
+}
+
+/**
+ * Replace a conversation record wholesale. Only the two-way cloud sync
+ * (conversationCloud.ts) uses this: it already merged both sides, so the
+ * record must not get a fresh updatedAt (that would echo the pull straight
+ * back up). Queued per id like every other write, and messages are unioned
+ * against whatever landed in the meantime so a chat sent during the sync is
+ * not lost.
+ */
+export function putConversationRecord(record: ConversationRecord): Promise<void> {
+  return enqueueWrite(record.id, async () => {
+    const db = getDb()
+    if (!db) return
+    try {
+      const existing = await db.conversations.get(record.id)
+      let messages = record.messages
+      let updatedAt = record.updatedAt
+      if (existing) {
+        const seen = new Set(existing.messages.map((message) => message.id))
+        const extra = record.messages.filter((message) => !seen.has(message.id))
+        messages = [...existing.messages]
+        // Slot the incoming messages where their timestamp belongs: the local
+        // thread keeps its order and a message from another device lands in
+        // its place instead of at the bottom.
+        for (const message of extra) {
+          let index = messages.length
+          while (index > 0 && messages[index - 1].createdAt > message.createdAt) index -= 1
+          messages.splice(index, 0, message)
+        }
+        updatedAt = Math.max(record.updatedAt, existing.updatedAt)
+      }
+      await db.conversations.put({ ...record, messages, updatedAt })
+    } catch {
+      // The chat stays usable in memory.
     }
   })
 }
