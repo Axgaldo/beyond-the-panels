@@ -160,6 +160,7 @@ export const es = {
   'errors.authGoogle': 'No se pudo iniciar sesión con Google.',
   'errors.authEmail': 'Correo o contraseña incorrectos.',
   'errors.authSignup': 'No se pudo crear la cuenta. Prueba con otra contraseña.',
+  'errors.syncFailed': 'No se pudo completar la sincronización.',
 
   'account.title': 'Cuenta',
   'account.cloudHint':
@@ -172,10 +173,12 @@ export const es = {
   'account.password': 'Contraseña',
   'account.signOut': 'Cerrar sesión',
   'account.syncLibrary': 'Sincronizar biblioteca',
+  'account.syncAll': 'Sincronizar todo',
   'account.syncWorking': 'Sincronizando…',
   'account.syncDoneOne': '1 cómic sincronizado.',
   'account.syncDoneCount': '{pulled} bajados · {pushed} subidos.',
   'account.syncNone': 'Tu biblioteca ya está sincronizada.',
+  'account.syncDoneAll': 'Biblioteca, chats y presets al día.',
   'common.high': 'Alta',
   'common.medium': 'Media',
   'common.low': 'Baja',
