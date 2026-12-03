@@ -1266,4 +1266,23 @@ autofill — model knowledge first, then the marvel.fandom.com MediaWiki
 enrichment, (5) sync conversations/presets behind the account, (6) revisit
 the in-app reader only if still wanted.
 
+### 20.4 Implementation phases (agreed 2026-12-03)
+
+- **Phase A — local-first, no owner dependency (started 2026-12-03).** The
+  library lives in IndexedDB (Dexie v4: `comics` + `comicCovers`) with the
+  exact shapes Firestore will use, plus the barcode scanner (optional camera
+  scan via the native `BarcodeDetector` with a lazy `@zxing/browser`
+  fallback), the layered autofill (Worker model knowledge + Google Books
+  directly from the client, no keys needed) and comic-linked conversations.
+  Anyone who ignores the library keeps the app exactly as it is today.
+- **Phase B — Firebase, blocked on the owner.** Create the project on
+  console.firebase.google.com with your Google account (Blaze plan with a
+  card), create Firestore + Storage, enable Authentication (email/Google),
+  register a **Web App** and hand over its `firebaseConfig`. The sync layer
+  (import button, rules, covers in Storage) then builds on Phase A without
+  rewrites. Verify current Firebase pricing at that point.
+- **Add-new flow priority (confirmed by the owner):** scan ISBN (barcode,
+  EAN-13) > type ISBN > search by title with optional artists/year > manual
+  entry. After any ISBN, the autofill continues filling the remaining fields.
+
 

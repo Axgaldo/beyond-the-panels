@@ -14,6 +14,7 @@ import { useI18n } from '@/i18n'
 const HomePage = lazy(() => import('@/pages/HomePage'))
 const SoundPage = lazy(() => import('@/pages/SoundPage'))
 const WatcherPage = lazy(() => import('@/pages/WatcherPage'))
+const LibraryPage = lazy(() => import('@/pages/LibraryPage'))
 const UsagePage = lazy(() => import('@/pages/UsagePage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="/watcher" element={<WatcherPage />} />
                 <Route path="/watcher/translate" element={<WatcherPage />} />
                 <Route path="/watcher/ask" element={<WatcherPage />} />
+                <Route path="/library" element={<LibraryPage />} />
                 <Route path="/reading" element={<Navigate to="/watcher" replace />} />
                 <Route path="/usage" element={<UsagePage />} />
                 <Route path="/settings" element={<SettingsPage />} />

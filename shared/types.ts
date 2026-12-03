@@ -126,6 +126,23 @@ export interface SpoilerGate {
   requiredAction?: 'confirm-progress' | 'provide-image' | 'rephrase'
 }
 
+/**
+ * Autofill suggestion for a new library entry (§20.1). Every field is
+ * optional; the UI shows it as an editable suggestion with the source cited.
+ * `confidence: 'none'` means "not found reliably" — never invent in silence.
+ */
+export interface ComicSuggestion {
+  title?: string
+  year?: number
+  publisher?: string
+  series?: string
+  characters?: string[]
+  format?: 'single' | 'trade' | 'omnibus' | 'manga'
+  originalSeries?: string
+  confidence: 'high' | 'medium' | 'low' | 'none'
+  source: string
+}
+
 export interface UsageEstimate {
   model: string
   promptTokens: number

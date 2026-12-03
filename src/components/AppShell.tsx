@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { AudioLines, Eye, House, Settings2 } from 'lucide-react'
+import { AudioLines, Eye, House, LibraryBig, Settings2 } from 'lucide-react'
 import { useI18n, type MessageKey } from '@/i18n'
 import { Sigil } from './Sigil'
 import { PwaBanners } from './PwaBanners'
@@ -40,6 +40,15 @@ const NAV_ITEMS: NavItem[] = [
     shortKey: 'nav.short.watcher',
     icon: Eye,
     match: (path) => path.startsWith('/watcher'),
+    mobile: true,
+    desktop: true,
+  },
+  {
+    to: '/library',
+    labelKey: 'nav.library',
+    shortKey: 'nav.short.library',
+    icon: LibraryBig,
+    match: (path) => path.startsWith('/library'),
     mobile: true,
     desktop: true,
   },
@@ -89,7 +98,7 @@ function MobileNav() {
       aria-label={t('nav.primary')}
       style={{ paddingBottom: 'var(--safe-bottom)' }}
     >
-      <div className="mx-auto grid max-w-md grid-cols-3">
+      <div className="mx-auto grid max-w-md grid-cols-4">
         {items.map((item) => {
           const active = item.match(location.pathname)
           return (

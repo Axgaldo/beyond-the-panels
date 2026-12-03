@@ -1,4 +1,5 @@
 import type {
+  ComicSuggestion,
   GlossaryEntry,
   ReadingSession,
   TranslationLanguage,
@@ -42,6 +43,8 @@ export interface AskRequestBody {
   translationSummary?: string
   /** Compact notes from the first analysis, reused for text-only follow-ups. */
   pageDigest?: string
+  /** Confirmed library entry metadata, when the conversation is linked to a comic. */
+  comicContext?: string
   session: ReadingSession
   recentTurns?: Array<{ role: 'user' | 'watcher'; text: string }>
 }
@@ -79,9 +82,24 @@ export interface GlossaryUpdate {
   glossary: GlossaryEntry[]
 }
 
+export interface ComicSuggestRequestBody {
+  title: string
+  authors?: string[]
+  year?: number
+  isbn?: string
+}
+
+export interface ComicSuggestResponseBody {
+  ok: true
+  suggestion: ComicSuggestion
+  usage: UsageEstimate
+  meta: { model: string; timings: { serverMs: number; inferenceMs: number } }
+}
+
 export const API_ROUTES = {
   health: '/v1/health',
   translate: '/v1/translate',
   ask: '/v1/ask',
   warmup: '/v1/warmup',
+  comicSuggest: '/v1/comic-suggest',
 } as const

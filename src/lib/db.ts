@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { TranslationResult, UsageEstimate } from '@shared/types'
 import type { ChatMessage } from '@/watcher/chatTypes'
+import type { ComicEntry } from '@/library/types'
 
 export interface PageImageRecord {
   id: string
@@ -65,6 +66,15 @@ export interface ConversationRecord {
   digests?: Record<string, string>
   /** Image ids whose photo the model has already seen in this conversation. */
   sentImages?: string[]
+  /** Library entry this conversation is about, when comic-linked. */
+  comicId?: string
+}
+
+export interface ComicCoverRecord {
+  comicId: string
+  blob: Blob
+  mime: string
+  createdAt: number
 }
 
 class BeyondDatabase extends Dexie {
@@ -74,6 +84,8 @@ class BeyondDatabase extends Dexie {
   localAudioTracks!: EntityTable<LocalAudioTrackRecord, 'id'>
   chats!: EntityTable<ChatRecord, 'id'>
   conversations!: EntityTable<ConversationRecord, 'id'>
+  comics!: EntityTable<ComicEntry, 'id'>
+  comicCovers!: EntityTable<ComicCoverRecord, 'comicId'>
 
   constructor() {
     super('beyond-the-panels')
@@ -97,6 +109,16 @@ class BeyondDatabase extends Dexie {
       localAudioTracks: 'id, updatedAt',
       chats: 'id, sessionId, updatedAt',
       conversations: 'id, updatedAt',
+    })
+    this.version(4).stores({
+      images: 'id, createdAt',
+      translations: 'id, imageId, targetLanguage, createdAt',
+      audioAssets: 'trackId, updatedAt',
+      localAudioTracks: 'id, updatedAt',
+      chats: 'id, sessionId, updatedAt',
+      conversations: 'id, updatedAt',
+      comics: 'id, updatedAt, series, format',
+      comicCovers: 'comicId',
     })
   }
 }
