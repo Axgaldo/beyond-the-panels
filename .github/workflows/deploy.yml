@@ -35,6 +35,22 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Write Firebase env (optional)
+        # The web Firebase config is public (security lives in the rules);
+        # the secret is just a convenient channel for the build. Create the
+        # FIREBASE_VITE_ENV repository secret with the six VITE_FIREBASE_*
+        # lines — see docs/FIREBASE_SETUP.md. Builds without it simply ship
+        # the app without the account section.
+        env:
+          FIREBASE_VITE_ENV: ${{ secrets.FIREBASE_VITE_ENV }}
+        run: |
+          if [ -n "$FIREBASE_VITE_ENV" ]; then
+            printf '%s\n' "$FIREBASE_VITE_ENV" > .env
+            echo "Firebase env written from secret"
+          else
+            echo "FIREBASE_VITE_ENV not set; building without the cloud account section"
+          fi
+
       - name: Build
         env:
           # Project Pages are served from /<repository>/.

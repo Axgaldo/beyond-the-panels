@@ -4,14 +4,18 @@ import {
   Activity,
   AlertTriangle,
   Check,
+  Cloud,
+  CloudUpload,
   Download,
   Languages,
   Loader2,
+  LogIn,
   RotateCcw,
   Server,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  UserRound,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -24,7 +28,10 @@ import { getAudioStorageSize, listAudioAssets, listPersonalAudioTracks } from '@
 import { useAudioStore } from '@/audio/store'
 import { AudioLibraryModal } from '@/audio/AudioLibrary'
 import { clearAllLocalData, isStorageAvailable } from '@/lib/db'
-import { useI18n } from '@/i18n'
+import { useI18n, type MessageKey } from '@/i18n'
+import { isFirebaseConfigured } from '@/firebase/client'
+import { useAuthStore } from '@/store/auth'
+import { syncLibrary } from '@/library/cloud'
 import { PageHeader } from '@/components/PageHeader'
 import { Modal } from '@/components/Modal'
 import { AudioSlider } from '@/components/AudioSlider'
@@ -64,6 +71,44 @@ export default function SettingsPage() {
   const setDefaultTargetLanguage = usePrefsStore((state) => state.setDefaultTargetLanguage)
   const backendUrl = usePrefsStore((state) => state.backendUrl)
   const setBackendUrl = usePrefsStore((state) => state.setBackendUrl)
+
+  const user = useAuthStore((state) => state.user)
+  const authBusy = useAuthStore((state) => state.busy)
+  const authErrorKey = useAuthStore((state) => state.errorKey)
+  const initAuth = useAuthStore((state) => state.initAuth)
+  const signInWithGoogle = useAuthStore((state) => state.signInWithGoogle)
+  const signInWithEmail = useAuthStore((state) => state.signInWithEmail)
+  const signUpWithEmail = useAuthStore((state) => state.signUpWithEmail)
+  const signOutFirebase = useAuthStore((state) => state.signOutFirebase)
+  const [emailInput, setEmailInput] = useState('')
+  const [passwordInput, setPasswordInput] = useState('')
+  const [signUpMode, setSignUpMode] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncResult, setSyncResult] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (isFirebaseConfigured()) void initAuth()
+  }, [initAuth])
+
+  const runSync = async () => {
+    setSyncing(true)
+    setSyncResult(null)
+    try {
+      const { pulled, pushed } = await syncLibrary()
+      const total = pulled + pushed
+      setSyncResult(
+        total === 0
+          ? t('account.syncNone')
+          : total === 1
+            ? t('account.syncDoneOne')
+            : t('account.syncDoneCount', { pulled, pushed }),
+      )
+    } catch {
+      setSyncResult(t('errors.comicLookup'))
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const masterVolume = useAudioStore((state) => state.masterVolume)
   const muted = useAudioStore((state) => state.muted)
@@ -290,6 +335,123 @@ export default function SettingsPage() {
             </button>
           </div>
         </section>
+
+        {isFirebaseConfigured() && (
+          <section className="panel rounded-[26px] p-5 sm:p-6">
+            <div className="flex items-center gap-2">
+              <Cloud size={15} className="text-cyan-200" />
+              <p className="eyebrow eyebrow-cyan">{t('account.title')}</p>
+            </div>
+
+            <p className="mt-3 text-[10.5px] leading-relaxed text-mist/55">
+              {t('account.cloudHint')}
+            </p>
+
+            <div className="mt-4">
+              {user ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-200/10 text-cyan-100">
+                      <UserRound size={14} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[9px] uppercase tracking-[0.14em] text-mist/45">
+                        {t('account.signedInAs')}
+                      </span>
+                      <span className="block truncate text-[12px] font-semibold text-star">
+                        {user.email ?? user.uid}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm shrink-0"
+                      onClick={() => void signOutFirebase()}
+                      disabled={authBusy}
+                    >
+                      {t('account.signOut')}
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-line/60 pt-3">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => void runSync()}
+                      disabled={authBusy || syncing}
+                    >
+                      {syncing ? <Loader2 size={12} className="animate-spin" /> : <CloudUpload size={12} />}
+                      {syncing ? t('account.syncWorking') : t('account.syncLibrary')}
+                    </button>
+                    {syncResult && (
+                      <span className="min-w-0 flex-1 truncate text-right text-[10px] text-mist/60">
+                        {syncResult}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    className="btn btn-secondary w-full justify-center"
+                    onClick={() => void signInWithGoogle()}
+                    disabled={authBusy}
+                  >
+                    {authBusy ? <Loader2 size={13} className="animate-spin" /> : <LogIn size={13} />}
+                    {t('account.signInGoogle')}
+                  </button>
+                  <form
+                    className="space-y-2 border-t border-line/60 pt-3"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      if (signUpMode) {
+                        void signUpWithEmail(emailInput, passwordInput)
+                      } else {
+                        void signInWithEmail(emailInput, passwordInput)
+                      }
+                    }}
+                  >
+                    <input
+                      className="field"
+                      type="email"
+                      value={emailInput}
+                      onChange={(event) => setEmailInput(event.target.value)}
+                      placeholder={t('account.email')}
+                      aria-label={t('account.email')}
+                      autoComplete="email"
+                      required
+                    />
+                    <input
+                      className="field"
+                      type="password"
+                      value={passwordInput}
+                      onChange={(event) => setPasswordInput(event.target.value)}
+                      placeholder={t('account.password')}
+                      aria-label={t('account.password')}
+                      autoComplete={signUpMode ? 'new-password' : 'current-password'}
+                      minLength={6}
+                      required
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        className="text-[10px] text-cyan-100/80 underline decoration-line underline-offset-2 hover:text-cyan-100"
+                        onClick={() => setSignUpMode((mode) => !mode)}
+                      >
+                        {signUpMode ? t('account.signInEmail') : t('account.signUpEmail')}
+                      </button>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={authBusy}>
+                        {signUpMode ? t('account.signUpEmail') : t('account.signInEmail')}
+                      </button>
+                    </div>
+                  </form>
+                  {authErrorKey && (
+                    <p className="text-[10.5px] text-rose-200/80">{t(authErrorKey as MessageKey)}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         <section className="panel rounded-[26px] p-5 sm:p-6 xl:col-span-2">
           <div className="flex items-center gap-2">
