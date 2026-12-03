@@ -1176,13 +1176,16 @@ itself.
 
 ### 20.1 The refined vision, in the owner's words
 
-- **Library = catalog.** Entries are metadata plus a cover photo the reader
-  uploads from their own copy (gallery or camera): título, año, artistas
-  (writers/artists, several with roles), editorial, serie o colección,
-  personajes principales, categoría. Filters by artista, categoría, colección
-  y personajes; classic **grid and list views**; tapping an entry opens a
-  detail sheet (big cover + data + Edit) and the edit form is the same
-  component as "add new".
+- **Library = catalog (confirmed 2026-12-03; no in-app reader for now).**
+  Entries are metadata plus a cover photo the reader uploads from their own
+  copy (gallery or camera): título, año, artistas (with roles:
+  guionista/dibujante), editorial, serie o colección, personajes principales,
+  categoría (edición format — número suelto / tomo / omnibus / manga —
+  confirmed), **ISBN opcional** and **notas propias**; the Watcher also gets a
+  derived "serie original" context from each entry. Filters by artista,
+  categoría, colección y personajes; classic **grid and list views**; tapping
+  an entry opens a detail sheet (big cover + data + Edit) and the edit form is
+  the same component as "add new".
 - **Comic-linked conversations.** A new chat can optionally attach a comic
   (name + artists + year travel with it), and every library entry has a
   **"Preguntar al Vigilante"** action that starts exactly that chat. The
@@ -1190,14 +1193,26 @@ itself.
   guessing from a photo — while the anti-spoiler rules stay: the reading
   position must still be stated or confirmed before any plot context.
 - **AI autofill for new entries.** Type the title and main artists and the
-  Watcher suggests the rest (editorial, serie, personajes, año) — never the
-  photo. Phase 1: model-knowledge autofill through Workers AI, zero extra
-  infrastructure, always presented as suggestions to accept/edit before
-  saving. Phase 2: web enrichment through **marvel.fandom.com's public
-  MediaWiki API** (`api.php?action=opensearch…`, `origin=*`, no key needed);
-  leagueofcomicgeeks.com has no public API. Cite the source; never auto-copy
-  artwork (the cover is the reader's own photo, which keeps the project's
-  copyright posture intact).
+  Watcher suggests the rest — never the photo, which is always the reader's
+  own. Spanish editions are the hard case the owner flagged (2026-12-03):
+  many comics are Panini España or omnibus volumes that marvel.fandom.com —
+  US/English-centric — does not cover, and Panini/Amazon have no public API.
+  The answer is a layered lookup, always presented as editable suggestions
+  with the source cited and Spanish-language output:
+  1. Model knowledge (free; covers famous runs and their originals regardless
+     of edition — and the original series is what the Watcher's answers
+     actually need).
+  2. **ISBN → Google Books API** (`books.googleapis.com/v1/volumes`): free,
+     structured JSON, no key at low volume, and Spanish editions, tomos and
+     omnibus ARE listed — every Panini comic carries an ISBN. An optional
+     ISBN field in the form anchors this.
+  3. General web search via a free-tier search API (Tavily or Brave) plus a
+     one-shot fetch of the best result — Panini's product page, Tebeosfera,
+     marvel.fandom's public MediaWiki API for US originals — and LLM
+     extraction of the HTML. Amazon is deliberately avoided (anti-bot).
+  4. Manual entry stays the honest fallback: autofill is an accelerator, not
+     a guarantee. Lookups are cached client-side (title + artists →
+     suggestions) so nothing searches twice.
 - **Cloud persistence** (Firebase, the owner's reference): Firestore for
   library entries, conversations (messages as a subcollection), presets and
   glossary; Storage for cover images only — small and private per account.
@@ -1205,11 +1220,12 @@ itself.
 
 ### 20.2 Decisions still open before code
 
-1. **Catalog-only confirmed?** The in-app reader (full comic files, paging
-   UI) is deferred — revisit only if the catalog feels incomplete without it.
-   This also settles cost: covers are kilobytes, not gigabytes.
-2. **Categoría vocabulary**: propose edition format (número suelto, tomo,
-   omnibus, manga) — or genre? Decide before the filter ships.
+1. ~~**Catalog-only confirmed?**~~ Resolved 2026-12-03: catalog-only, the
+   in-app reader stays out of scope for this stage. Covers are kilobytes, not
+   gigabytes.
+2. ~~**Categoría vocabulary**~~ Resolved 2026-12-03: edición format (número
+   suelto, tomo, omnibus, manga). "Notas propias" and an optional ISBN join
+   the form; the provider is **all-Firebase in principle**.
 3. **Firestore model**: `users/{uid}/library/{comicId}` entries,
    conversations with messages as a subcollection (Firestore's 1 MB doc limit),
    presets and glossary per user; Storage rules keep covers private to the
