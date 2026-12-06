@@ -1,9 +1,19 @@
 @import '@fontsource-variable/inter';
-@import '@fontsource/bangers';
 @import 'tailwindcss';
 
+/* Display face: upright, uniform comic lettering (American Captain, Regular).
+   Replaces Bangers, whose slant made titles hard to read. Self-hosted and
+   hashed by Vite; the PWA precache includes .otf in vite.config.ts. */
+@font-face {
+  font-family: 'American Captain';
+  src: url('../assets/fonts/AmericanCaptain.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
-  --font-display: 'Bangers', 'Impact', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'American Captain', 'Impact', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   --color-void: #08070c;

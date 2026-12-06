@@ -19,8 +19,8 @@ they read Marvel comics. It has two experiences and one hard promise:
    confirmed. This is enforced by backend gates, not only by a prompt.
 
 The visual language is a **clean comic / multiverse** system: deep ink background,
-soft 1px panel outlines, restrained halftone-free surfaces, Bangers display type
-and yellow/pink accents. The Watcher carries the cosmic dimension (eye sigil,
+soft 1px panel outlines, restrained halftone-free surfaces, American Captain
+display type and yellow/pink accents. The Watcher carries the cosmic dimension (eye sigil,
 indigo surface, speech-bubble cards); the rest of the app stays quiet. It is not
 a dashboard and not a generic chatbot. No Marvel artwork, logos or copyrighted
 UI assets are used.
@@ -36,7 +36,7 @@ reader's way.
 
 ## 2. Status at a glance
 
-- Version: `2.1.3`.
+- Version: `2.2.0`.
 - Frontend: functional, responsive, PWA-ready, builds successfully; live on
   GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
   GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
@@ -90,6 +90,11 @@ reader's way.
   action and the composer paperclip used to jump straight to the gallery. They
   now open a chooser with **Hacer foto** as the primary action (camera capture)
   and **Elegir de la galería** second; the empty-state panel still exposes both.
+- **Display font (2026-12-06):** titles and the brand now use **American
+  Captain** (Regular, upright), self-hosted from
+  `src/assets/fonts/AmericanCaptain.otf` and precached by the service worker;
+  `@fontsource/bangers` was removed. The rest of the UI stays Inter. See
+  `docs/FONTS.md`.
 - **Direction change (2026-12-02, evening):** the owner wants the app
   **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
   user-friendliness as the top priority. A live audit on the production build
@@ -98,9 +103,9 @@ reader's way.
   English strings injected server-side into answers, and a reading session
   shared across all conversations. §18.6 supersedes the order in §17.5.
 - Visual direction: flat comic minimalism. Soft 1px panel borders, 16–18px radii,
-  no textures, no sunbursts, no stacked decorations. Bangers is used only for
-  display headings; Inter handles all UI. Yellow and pink are the only loud
-  accents.
+  no textures, no sunbursts, no stacked decorations. American Captain is used
+  only for display headings; Inter handles all UI. Yellow and pink are the only
+  loud accents.
 - The Watcher is one workspace. A page is optional: general questions work
   without one, and the chat is saved automatically. **Conversations have their own
   history**: a Chats button lists them, created and titled from the first message,
@@ -192,7 +197,7 @@ reader's way.
 | State | Zustand 5 + `persist` | Small stores, actions kept close to state |
 | Storage | Dexie 4 / IndexedDB + localStorage | See §7 |
 | Icons | `lucide-react` | Original icon use, no Marvel assets |
-| Fonts | `@fontsource/bangers` + `@fontsource-variable/inter` | Self-hosted, offline-friendly; Bangers for comic display |
+| Fonts | American Captain (self-hosted OTF) + `@fontsource-variable/inter` | Self-hosted, offline-friendly; American Captain for comic display, upright and uniform |
 | PWA | `vite-plugin-pwa` 2 (Workbox) | `injectRegister: null`; manual registration in `PwaBanners` |
 | Worker | Cloudflare Workers + Workers AI binding | Wrangler 4, config in `worker/wrangler.jsonc` |
 | Tests | Vitest | `tests/policy.test.ts` |
@@ -214,6 +219,8 @@ shared/                        Pure TS used by client AND worker
 src/
   App.tsx                      Lazy routes, shell, audio init, PWA toasts
   components/                  Shell, background, modal, audio slider, sigil, badges…
+  assets/fonts/
+    AmericanCaptain.otf        Display font (American Captain, Regular)
   audio/
     catalog.ts                 Music tracks, ambience layers (+ colour/image), presets
     engine.ts                  Module-level singleton AudioEngine (decks + layers)
@@ -255,6 +262,7 @@ docs/MUSIC_PIPELINE.md         Music creation, licensing, variants and scaling p
 docs/MUSIC_PROMPTS.md          Copy-paste Suno/Udio prompts for moods and ambience
 docs/WATCHER_V2.md             Chat-first redesign plan: model, memory, knowledge scope
 docs/MODEL_BENCHMARK.md        Workers AI comparison with the owner's own pages
+docs/FONTS.md                  Display/UI fonts, provenance and licence notes
 ```
 
 ## 6. Architecture notes
@@ -532,10 +540,11 @@ named artists or protected themes; personal Marvel tracks remain local-only.
 - Use the existing design tokens/classes (`.panel`, `.btn`, `.chip`, `.field`,
   `.eyebrow`, `.audio-range`, `.ambience-tile`, `.speech-bubble`, `.watcher-zone`,
   `.comic-kicker`, etc.) before inventing new CSS.
-- **Visual system:** flat comic minimalism. Bangers only for display headings,
-  Inter for UI. Soft 1px borders, 16–18px radii, no textures, halftones, sunbursts
-  or hard offset shadows. Yellow and pink are the only loud accents; other colour
-  comes from the ambience artwork.
+- **Visual system:** flat comic minimalism. American Captain only for display
+  headings, upright (no italics or synthetic oblique); Inter for UI. Soft 1px
+  borders, 16–18px radii, no textures, halftones, sunbursts or hard offset
+  shadows. Yellow and pink are the only loud accents; other colour comes from
+  the ambience artwork.
 - **Navigation:** desktop top bar (Sound / Watcher); mobile bottom bar with Home /
   Sound / Watcher. The Reading page is gone (`/reading` redirects to `/watcher`).
   Settings is a single header icon; the neuron counter lives in Settings → Usage,
@@ -718,7 +727,12 @@ Priority order:
   theme is concentrated in The Watcher.
 - **Clean comic pass**: the halftone/sunburst/hard-shadow layer was later removed
   per user feedback. Soft borders, flat surfaces and reduced copy are now the
-  default; Bangers is reserved for display headings.
+  default; the display face is reserved for headings.
+- **Display font switch (2026-12-06)**: Bangers was replaced by American Captain
+  (the owner supplied `AmericanCaptain-MdEY.otf`) because its slanted, irregular
+  lettering was hard to read. American Captain is upright, uniform and close to
+  classic comic-logo lettering; it is self-hosted in `src/assets/fonts` and the
+  UI stays in Inter. See `docs/FONTS.md`.
 - **Unified Watcher**: separate Quick/Ask products were merged into one workspace
   sharing image, translation, chat and conversation. A later pass removed the
   mode tabs and moved translation into the page card, so the chat is always the

@@ -86,7 +86,7 @@ export default defineConfig({
       workbox: {
         // App shell + hashed assets only. Audio files are intentionally NOT
         // precached: they can be large and are streamed on demand.
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,otf}'],
         globIgnores: ['audio/**'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
