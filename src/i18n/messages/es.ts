@@ -247,6 +247,8 @@ export const es = {
   'audio.editPreset': 'Editar {name}',
   'audio.editPresets': 'Editar presets',
   'audio.editPresetsHint': 'Toca un preset para cambiar su música y sus capas.',
+  'audio.moveUp': 'Subir {name}',
+  'audio.moveDown': 'Bajar {name}',
   'audio.editPresetTitle': 'Personalizar preset',
   'audio.presetEditorHint': 'Elige una música y las capas que acompañarán la lectura.',
   'audio.deletePreset': 'Eliminar preset',

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Library,
   Pencil,
   Plus,
@@ -43,14 +45,16 @@ export default function SoundPage() {
   const localTracks = useAudioStore((state) => state.localTracks)
   const customPresets = useAudioStore((state) => state.customPresets)
   const presetOverrides = useAudioStore((state) => state.presetOverrides)
+  const presetOrder = useAudioStore((state) => state.presetOrder)
   const togglePreset = useAudioStore((state) => state.togglePreset)
   const savePreset = useAudioStore((state) => state.savePreset)
   const removePreset = useAudioStore((state) => state.removePreset)
   const resetPreset = useAudioStore((state) => state.resetPreset)
+  const movePreset = useAudioStore((state) => state.movePreset)
 
   const presets = useMemo(
-    () => listAudioPresets(customPresets, presetOverrides),
-    [customPresets, presetOverrides],
+    () => listAudioPresets(customPresets, presetOverrides, presetOrder),
+    [customPresets, presetOverrides, presetOrder],
   )
 
   const openCreatePreset = () => {
@@ -125,14 +129,9 @@ export default function SoundPage() {
         <h1 className="font-display text-[clamp(2rem,5vw,3rem)] leading-none text-star">
           {t('sound.title')}
         </h1>
-        <p className="mt-1.5 max-w-xl text-[11px] leading-relaxed text-mist/55">{t('sound.subtitle')}</p>
       </header>
 
       <section>
-        <div className="mb-3 px-1">
-          <h2 className="font-display text-2xl text-star">{t('sound.presetHeading')}</h2>
-        </div>
-
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
           {presets.map((preset) => {
             const active = presetId === preset.id
@@ -164,7 +163,7 @@ export default function SoundPage() {
                     </span>
                   )}
                 </span>
-                <span className="mt-1.5 line-clamp-2 min-h-[2.2em] px-0.5 text-center font-display text-[15px] leading-tight text-star sm:text-lg">
+                <span className="mt-1.5 line-clamp-2 min-h-[2.2em] px-0.5 text-balance text-center font-display text-[17px] leading-[1.05] tracking-[0.05em] text-star sm:text-xl">
                   {preset.name}
                 </span>
               </button>
@@ -204,11 +203,14 @@ export default function SoundPage() {
         size="sm"
       >
         <ul className="max-h-[55vh] space-y-1 overflow-y-auto">
-          {presets.map((preset) => (
-            <li key={preset.id}>
+          {presets.map((preset, index) => (
+            <li
+              key={preset.id}
+              className="flex items-center gap-0.5 rounded-lg hover:bg-white/[0.06]"
+            >
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-white/[0.06]"
+                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
                 onClick={() => {
                   setEditListOpen(false)
                   openEditPreset(preset)
@@ -222,7 +224,25 @@ export default function SoundPage() {
                 <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-star">
                   {preset.name}
                 </span>
-                <Pencil size={12} className="shrink-0 text-mist/45" />
+                <Pencil size={11} className="shrink-0 text-mist/45" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn h-8 w-8 shrink-0 disabled:opacity-30"
+                onClick={() => movePreset(preset.id, -1)}
+                disabled={index === 0}
+                aria-label={t('audio.moveUp', { name: preset.name })}
+              >
+                <ChevronUp size={13} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn h-8 w-8 shrink-0 disabled:opacity-30"
+                onClick={() => movePreset(preset.id, 1)}
+                disabled={index === presets.length - 1}
+                aria-label={t('audio.moveDown', { name: preset.name })}
+              >
+                <ChevronDown size={13} />
               </button>
             </li>
           ))}
@@ -289,7 +309,7 @@ export default function SoundPage() {
                 <input
                   className="field mt-1.5"
                   value={editingPreset.name}
-                  maxLength={40}
+                  maxLength={26}
                   onChange={(event) => updateEditingPreset({ name: event.target.value })}
                   placeholder={t('audio.presetNamePlaceholder')}
                 />

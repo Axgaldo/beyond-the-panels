@@ -8,7 +8,7 @@ import {
   trackSourceById,
   type AudioPreset,
 } from './catalog'
-import { fallbackDeletedTrack, resolveAudioPreset } from './presetMix'
+import { fallbackDeletedTrack, listAudioPresets, resolveAudioPreset } from './presetMix'
 import { audioEngine, type MusicStatus } from './engine'
 import {
   loadAudioAssetUrl,
@@ -42,6 +42,8 @@ interface AudioState {
   presetId: string | null
   customPresets: AudioPreset[]
   presetOverrides: Record<string, AudioPreset>
+  /** Reader-defined preset order; ids missing from it keep catalogue order. */
+  presetOrder: string[]
   hasSavedMix: boolean
   /** True when the whole mix was paused (music + layers) and can resume. */
   mixPaused: boolean
@@ -73,6 +75,8 @@ interface AudioState {
   savePreset: (preset: AudioPreset) => void
   removePreset: (id: string) => void
   resetPreset: (id: string) => void
+  /** Move a preset one position up (-1) or down (1) in the reader's order. */
+  movePreset: (id: string, direction: -1 | 1) => void
   stopAll: () => void
 
   setMasterVolume: (volume: number) => void
@@ -124,6 +128,7 @@ export const useAudioStore = create<AudioState>()(
       presetId: null,
       customPresets: [],
       presetOverrides: {},
+      presetOrder: [],
       hasSavedMix: false,
       mixPaused: false,
       presetsUpdatedAt: 0,
@@ -399,6 +404,7 @@ export const useAudioStore = create<AudioState>()(
         if (AUDIO_PRESETS.some((candidate) => candidate.id === id)) return
         set((state) => ({
           customPresets: state.customPresets.filter((preset) => preset.id !== id),
+          presetOrder: state.presetOrder.filter((presetId) => presetId !== id),
           presetId: state.presetId === id ? null : state.presetId,
           presetsUpdatedAt: Date.now(),
         }))
@@ -416,6 +422,19 @@ export const useAudioStore = create<AudioState>()(
           }
         })
         if (wasActive) void get().applyPreset(id)
+      },
+
+      movePreset(id, direction) {
+        const state = get()
+        const ids = listAudioPresets(state.customPresets, state.presetOverrides, state.presetOrder).map(
+          (preset) => preset.id,
+        )
+        const index = ids.indexOf(id)
+        const target = index + direction
+        if (index < 0 || target < 0 || target >= ids.length) return
+        const next = [...ids]
+        ;[next[index], next[target]] = [next[target], next[index]]
+        set({ presetOrder: next, presetsUpdatedAt: Date.now() })
       },
 
       stopAll() {
@@ -557,6 +576,7 @@ export const useAudioStore = create<AudioState>()(
         ambience: state.ambience,
         customPresets: state.customPresets,
         presetOverrides: state.presetOverrides,
+        presetOrder: state.presetOrder,
         presetsUpdatedAt: state.presetsUpdatedAt,
       }),
       migrate: (persistedState, version) => {

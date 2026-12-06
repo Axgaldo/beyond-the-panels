@@ -444,6 +444,18 @@ describe('audio catalogue', () => {
     expect(presets).toHaveLength(AUDIO_PRESETS.length + 1)
   })
 
+  it('applies a saved preset order and appends presets missing from it', () => {
+    const listed = listAudioPresets([], {})
+    const reversed = [...listed].reverse().map((preset) => preset.id)
+    expect(listAudioPresets([], {}, reversed).map((preset) => preset.id)).toEqual(reversed)
+
+    const custom = { ...listed[0], id: 'custom-new', name: 'Nuevo' }
+    const ordered = listAudioPresets([custom], {}, [listed[2].id, 'gone', listed[0].id])
+    expect(ordered.slice(0, 2).map((preset) => preset.id)).toEqual([listed[2].id, listed[0].id])
+    expect(ordered[ordered.length - 1].id).toBe('custom-new')
+    expect(ordered).toHaveLength(listed.length + 1)
+  })
+
   it('repairs deleted personal-track references to a safe default', () => {
     const defaultPreset = AUDIO_PRESETS[0]
     const editedDefault = { ...defaultPreset, musicId: 'local-audio:gone' }

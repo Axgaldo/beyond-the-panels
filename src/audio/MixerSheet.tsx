@@ -8,6 +8,7 @@ import { AMBIENCE_LAYERS, MUSIC_BY_ID, CROSSFADE_SECONDS } from './catalog'
 import { useAudioStore } from './store'
 import { useMixerSheet } from './mixerStore'
 import { AudioLibraryModal } from './AudioLibrary'
+import { useOverlayBack } from '@/lib/overlayHistory'
 
 export function MixerSheet() {
   const { t, formatNumber } = useI18n()
@@ -31,6 +32,8 @@ export function MixerSheet() {
   const setMusicVolume = useAudioStore((state) => state.setMusicVolume)
   const setMuted = useAudioStore((state) => state.setMuted)
   const stopAll = useAudioStore((state) => state.stopAll)
+
+  useOverlayBack(open, closeMixer)
 
   const track = musicTrackId ? MUSIC_BY_ID.get(musicTrackId) : undefined
   const localTrack = musicTrackId

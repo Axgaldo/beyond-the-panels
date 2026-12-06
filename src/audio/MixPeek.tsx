@@ -8,6 +8,7 @@ import { AMBIENCE_BY_ID, MUSIC_BY_ID } from './catalog'
 import { useAudioStore } from './store'
 import { useMixerSheet } from './mixerStore'
 import { resolveAudioPreset } from './presetMix'
+import { useOverlayBack } from '@/lib/overlayHistory'
 
 /**
  * The compact "what is playing" sheet opened from the bottom bar. It lists the
@@ -37,6 +38,8 @@ export function MixPeek() {
   const resumeAmbience = useAudioStore((state) => state.resumeAmbience)
   const setAmbienceVolume = useAudioStore((state) => state.setAmbienceVolume)
   const setMuted = useAudioStore((state) => state.setMuted)
+
+  useOverlayBack(open, closePeek)
 
   useEffect(() => {
     closePeek()

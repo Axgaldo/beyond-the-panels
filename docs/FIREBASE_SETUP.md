@@ -120,7 +120,8 @@ service firebase.storage {
   message tooltip. `permission-denied` almost always means the rules in steps 3
   and 4 were not published (or are an older copy).
 - Newest `updatedAt` wins per library entry and per conversation meta; messages
-  are unioned by id. Presets are one last-write-wins document.
+  are unioned by id. Presets are one last-write-wins document (mix + reader
+  order).
 - Optional comic fields (`isbn`, `notes`, `series`…) are written as
   `undefined` by the form; the Firestore client is initialised with
   `ignoreUndefinedProperties` and library writes are JSON-sanitised, so they no

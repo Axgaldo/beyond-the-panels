@@ -21,6 +21,7 @@ interface CloudPresetMix {
   presetId: string | null
   customPresets: AudioPreset[]
   presetOverrides: Record<string, AudioPreset>
+  presetOrder: string[]
   updatedAt: number
 }
 
@@ -104,10 +105,14 @@ function coerceCloudMix(value: unknown): CloudPresetMix | null {
   }
 
   const presetId = data.presetId
+  const presetOrder = Array.isArray(data.presetOrder)
+    ? data.presetOrder.filter((id): id is string => typeof id === 'string' && id.length > 0)
+    : []
   return {
     presetId: typeof presetId === 'string' && presetId ? presetId : null,
     customPresets,
     presetOverrides: coerceOverrides(data.presetOverrides),
+    presetOrder,
     updatedAt,
   }
 }
@@ -136,6 +141,7 @@ export async function syncPresets(): Promise<PresetSyncResult> {
       presetId: state.presetId,
       customPresets: state.customPresets,
       presetOverrides: state.presetOverrides,
+      presetOrder: state.presetOrder,
       // Monotonic even if clocks disagree, so the next sync sees a clear winner.
       updatedAt: Math.max(localStamp, cloudStamp) + 1,
     }
@@ -148,6 +154,7 @@ export async function syncPresets(): Promise<PresetSyncResult> {
       presetId: cloud.presetId,
       customPresets: cloud.customPresets,
       presetOverrides: cloud.presetOverrides,
+      presetOrder: cloud.presetOrder,
       presetsUpdatedAt: cloud.updatedAt,
     })
     return { pulled: true, pushed: false }

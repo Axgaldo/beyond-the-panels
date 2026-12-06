@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useI18n } from '@/i18n'
+import { useOverlayBack } from '@/lib/overlayHistory'
 
 export function Modal({
   open,
@@ -23,6 +24,9 @@ export function Modal({
   const { t } = useI18n()
   const panelRef = useRef<HTMLDivElement | null>(null)
   const titleId = useId()
+
+  // Mobile Back closes the dialog instead of navigating away.
+  useOverlayBack(open, onClose)
 
   useEffect(() => {
     if (!open) return
