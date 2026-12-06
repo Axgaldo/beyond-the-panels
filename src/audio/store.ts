@@ -43,6 +43,8 @@ interface AudioState {
   customPresets: AudioPreset[]
   presetOverrides: Record<string, AudioPreset>
   hasSavedMix: boolean
+  /** True when the whole mix was paused (music + layers) and can resume. */
+  mixPaused: boolean
   /** Sync stamp for the cloud preset mix; 0 means never edited or synced. */
   presetsUpdatedAt: number
 
@@ -56,9 +58,18 @@ interface AudioState {
 
   startAmbience: (id: string, volume?: number) => Promise<void>
   toggleAmbience: (id: string) => Promise<void>
+  /** Stop one layer but remember its desired volume so it can resume. */
+  pauseAmbience: (id: string) => void
+  resumeAmbience: (id: string) => void
   setAmbienceVolume: (id: string, volume: number) => void
   stopAmbience: (id: string) => void
   applyPreset: (id: string) => Promise<void>
+  /** Tap a preset: starts the whole mix, or stops music + layers if it is on. */
+  togglePreset: (id: string) => Promise<void>
+  /** Pause the whole mix, keeping the preset and desired layers for resume. */
+  pauseMix: () => void
+  resumeMix: () => Promise<void>
+  toggleMix: () => Promise<void>
   savePreset: (preset: AudioPreset) => void
   removePreset: (id: string) => void
   resetPreset: (id: string) => void
@@ -79,6 +90,15 @@ interface AudioState {
 
 let initialized = false
 let presetApplyGeneration = 0
+
+/** Music or any ambience layer is actually audible right now. */
+function mixIsPlaying(state: Pick<AudioState, 'musicStatus' | 'activeAmbience'>): boolean {
+  return (
+    state.musicStatus === 'playing' ||
+    state.musicStatus === 'loading' ||
+    Object.values(state.activeAmbience).some((volume) => volume > 0.01)
+  )
+}
 
 async function resolveAudioUrl(id: string): Promise<string | undefined> {
   const local = await loadAudioAssetUrl(id)
@@ -105,6 +125,7 @@ export const useAudioStore = create<AudioState>()(
       customPresets: [],
       presetOverrides: {},
       hasSavedMix: false,
+      mixPaused: false,
       presetsUpdatedAt: 0,
 
       async init() {
@@ -148,7 +169,7 @@ export const useAudioStore = create<AudioState>()(
 
       async playTrack(id: string) {
         const url = await resolveAudioUrl(id)
-        set({ presetId: null })
+        set({ presetId: null, mixPaused: false })
         if (!url) {
           set((state) => ({ missing: { ...state.missing, [id]: true } }))
           return
@@ -195,6 +216,7 @@ export const useAudioStore = create<AudioState>()(
         set((state) => ({
           ambience: { ...state.ambience, [id]: volume },
           presetId: null,
+          mixPaused: false,
           missing: { ...state.missing, [id]: false },
         }))
         if (!url) {
@@ -214,11 +236,23 @@ export const useAudioStore = create<AudioState>()(
         await get().startAmbience(id, 0.5)
       },
 
+      /** Stop a layer without losing the volume the user chose for it. */
+      pauseAmbience(id: string) {
+        set({ presetId: null, mixPaused: false })
+        audioEngine.stopAmbience(id)
+      },
+
+      resumeAmbience(id: string) {
+        const volume = get().ambience[id] ?? 0.35
+        void get().startAmbience(id, volume)
+      },
+
       setAmbienceVolume(id: string, volume: number) {
         const clamped = Math.min(1, Math.max(0, volume))
         set((state) => ({
           ambience: { ...state.ambience, [id]: clamped },
           presetId: null,
+          mixPaused: false,
         }))
         if (clamped <= 0.01) {
           audioEngine.stopAmbience(id)
@@ -255,7 +289,7 @@ export const useAudioStore = create<AudioState>()(
           if (!desired[activeId]) audioEngine.stopAmbience(activeId)
         }
 
-        set({ presetId: id, ambience: desired, hasSavedMix: true })
+        set({ presetId: id, ambience: desired, hasSavedMix: true, mixPaused: false })
         if (preset.musicId) {
           const url = await resolveAudioUrl(preset.musicId)
           if (generation !== presetApplyGeneration) return
@@ -289,7 +323,54 @@ export const useAudioStore = create<AudioState>()(
             }))
           }
         }
-        if (generation === presetApplyGeneration) set({ presetId: id })
+        if (generation === presetApplyGeneration) set({ presetId: id, mixPaused: false })
+      },
+
+      async togglePreset(id: string) {
+        const state = get()
+        if (state.presetId === id && mixIsPlaying(state)) {
+          // A second tap stops the whole scene: music and every ambience layer.
+          get().stopAll()
+          return
+        }
+        await get().applyPreset(id)
+      },
+
+      pauseMix() {
+        const state = get()
+        if (!mixIsPlaying(state)) return
+        const musicWasPlaying =
+          state.musicStatus === 'playing' || state.musicStatus === 'loading'
+        audioEngine.pauseMusic()
+        for (const [id, volume] of Object.entries(state.activeAmbience)) {
+          if (volume > 0.01) audioEngine.stopAmbience(id)
+        }
+        set({
+          activeAmbience: {},
+          musicStatus: musicWasPlaying ? 'paused' : 'idle',
+          loadingTrackId: null,
+          mixPaused: true,
+        })
+      },
+
+      async resumeMix() {
+        const state = get()
+        if (!state.mixPaused) return
+        set({ mixPaused: false })
+        if (state.presetId) {
+          await get().applyPreset(state.presetId)
+          return
+        }
+        if (state.musicTrackId) await get().playTrack(state.musicTrackId)
+        for (const [id, volume] of Object.entries(state.ambience)) {
+          if (volume > 0.01) await get().startAmbience(id, volume)
+        }
+      },
+
+      async toggleMix() {
+        const state = get()
+        if (mixIsPlaying(state)) get().pauseMix()
+        else await get().resumeMix()
       },
 
       savePreset(preset) {
@@ -347,6 +428,7 @@ export const useAudioStore = create<AudioState>()(
           activeAmbience: {},
           presetId: null,
           hasSavedMix: false,
+          mixPaused: false,
         })
       },
 

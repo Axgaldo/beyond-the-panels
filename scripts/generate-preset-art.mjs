@@ -258,4 +258,24 @@ for (const [name, svg] of Object.entries(scenes)) {
     .toFile(path.resolve(`public/images/presets/${name}.webp`))
 }
 
-console.log('Preset covers generated in public/images/presets')
+/**
+ * Square tiles for the two-per-row preset grid. The source scenes are 3:2, so
+ * these are centre crops (campfire keeps the bottom, where the fire lives).
+ * 640 px is enough for the largest tile and keeps each file small.
+ */
+const tilePositions = {
+  council: 'centre',
+  storm: 'centre',
+  campfire: 'bottom',
+  ascent: 'centre',
+  investigation: 'centre',
+  frontier: 'centre',
+}
+for (const name of Object.keys(scenes)) {
+  await sharp(path.resolve(`public/images/presets/${name}.webp`))
+    .resize(640, 640, { fit: 'cover', position: tilePositions[name] })
+    .webp({ quality: 80 })
+    .toFile(path.resolve(`public/images/presets/${name}-tile.webp`))
+}
+
+console.log('Preset covers and square tiles generated in public/images/presets')

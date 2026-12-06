@@ -5,6 +5,7 @@ import { CosmicBackground } from '@/components/CosmicBackground'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { NowPlayingBar } from '@/components/NowPlayingBar'
 import { MixerSheet } from '@/audio/MixerSheet'
+import { MixPeek } from '@/audio/MixPeek'
 import { Sigil } from '@/components/Sigil'
 import { ToastViewport } from '@/components/ToastViewport'
 import { useAudioStore } from '@/audio/store'
@@ -112,6 +113,7 @@ export default function App() {
       </AppShell>
       <NowPlayingBar />
       <MixerSheet />
+      <MixPeek />
     </>
   )
 }
