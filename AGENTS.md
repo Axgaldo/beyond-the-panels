@@ -36,7 +36,7 @@ reader's way.
 
 ## 2. Status at a glance
 
-- Version: `2.1.0`.
+- Version: `2.1.1`.
 - Frontend: functional, responsive, PWA-ready, builds successfully; live on
   GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
   GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
@@ -68,6 +68,12 @@ reader's way.
   and 360×740. `html`/`body` clip horizontal overflow (`overflow-x: clip`, no
   scroll container), `text-size-adjust` is pinned and `touch-action:
   manipulation` removes accidental double-tap zoom while keeping pinch zoom.
+- **Translation card scroll fix (2026-12-06):** the translation result moved
+  from a `shrink-0` panel above the thread into the top of the scrollable thread
+  (and opening it scrolls the thread to the top). On a phone a 14-bubble
+  translation used to render 2,275 px tall, collapsing the thread to 2 px and
+  pushing the composer, the bottom nav and the last bubbles off screen. Now the
+  thread scrolls, the composer stays pinned and every bubble is reachable.
 - **Direction change (2026-12-02, evening):** the owner wants the app
   **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
   user-friendliness as the top priority. A live audit on the production build
@@ -299,7 +305,7 @@ for old links). The layout is chat-first:
 - **One page card**, not tabs: a compact thumbnail (tap for the lightbox) with the
   target language, Translate / View translation, Look again, Add page and remove.
   There is no Translate/Ask mode switch; translation is an action on the page and
-  its result opens as a card above the thread.
+  its result opens as a scrollable card at the top of the thread.
 - Each page holds its image id, compressed data URL, object URL, translation,
   usage, cache flag and error state.
 - Chat messages carry `imageId`; a message without one belongs to the whole

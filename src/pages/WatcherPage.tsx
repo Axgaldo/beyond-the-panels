@@ -430,6 +430,14 @@ export default function WatcherPage() {
     if (thread) thread.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' })
   }, [messages.length, thinking])
 
+  // The translation card lives at the top of the thread now: bring it into
+  // view when it opens instead of leaving the reader at the last message.
+  useEffect(() => {
+    if (!translationOpen) return
+    const thread = threadRef.current
+    if (thread) thread.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [translationOpen])
+
   const activePage = pages.find((page) => page.key === activeKey) ?? pages[0]
   // Without an attached page there is nothing to filter: show the whole thread.
   const visibleMessages = activePage
@@ -1182,19 +1190,6 @@ export default function WatcherPage() {
         </div>
       )}
 
-      {activePage?.result && translationOpen && (
-        <div className="panel shrink-0 p-3">
-          <TranslationView
-            result={activePage.result}
-            cached={activePage.cached}
-            glossary={session?.glossary ?? []}
-            characters={session?.charactersMet ?? []}
-            onRemoveTerm={(source) => session && removeGlossaryEntry(session.id, source)}
-            onRemoveCharacter={(name) => session && removeCharacter(session.id, name)}
-          />
-        </div>
-      )}
-
       {activePage?.status === 'error' && (
         <div className="panel shrink-0 flex flex-wrap items-center gap-2 border-rose-300/20 bg-rose-300/[0.04] p-3">
           <p className="min-w-0 flex-1 text-[11.5px] text-rose-100/80">
@@ -1227,6 +1222,19 @@ export default function WatcherPage() {
           ref={threadRef}
           className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
         >
+          {activePage?.result && translationOpen && (
+            <div className="panel-soft p-3">
+              <TranslationView
+                result={activePage.result}
+                cached={activePage.cached}
+                glossary={session?.glossary ?? []}
+                characters={session?.charactersMet ?? []}
+                onRemoveTerm={(source) => session && removeGlossaryEntry(session.id, source)}
+                onRemoveCharacter={(name) => session && removeCharacter(session.id, name)}
+              />
+            </div>
+          )}
+
           {visibleMessages.length === 0 && !thinking && (
             <div className="flex flex-col items-center justify-center px-2 py-6 text-center">
               <Sigil size={34} />
