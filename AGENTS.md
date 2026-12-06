@@ -36,7 +36,7 @@ reader's way.
 
 ## 2. Status at a glance
 
-- Version: `2.1.2`.
+- Version: `2.1.3`.
 - Frontend: functional, responsive, PWA-ready, builds successfully; live on
   GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
   GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
@@ -86,6 +86,10 @@ reader's way.
   persisted session exists (`hasPersistedFirebaseSession`), so anonymous
   launches stay fast. Settings keeps a manual "Sincronizar todo" and now shows
   the actionable error (rules/session/offline/quota).
+- **Add-page camera fix (2026-12-06):** with a page already attached, the +
+  action and the composer paperclip used to jump straight to the gallery. They
+  now open a chooser with **Hacer foto** as the primary action (camera capture)
+  and **Elegir de la galería** second; the empty-state panel still exposes both.
 - **Direction change (2026-12-02, evening):** the owner wants the app
   **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
   user-friendliness as the top priority. A live audit on the production build
@@ -318,6 +322,9 @@ for old links). The layout is chat-first:
   target language, Translate / View translation, Look again, Add page and remove.
   There is no Translate/Ask mode switch; translation is an action on the page and
   its result opens as a scrollable card at the top of the thread.
+- **Adding pages:** the + action on the page card and the composer paperclip
+  open a small chooser with **Hacer foto** (camera, primary) and **Elegir de la
+  galería**; the empty-state panel still shows both buttons directly.
 - Each page holds its image id, compressed data URL, object URL, translation,
   usage, cache flag and error state.
 - Chat messages carry `imageId`; a message without one belongs to the whole

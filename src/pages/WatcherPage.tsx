@@ -156,6 +156,7 @@ export default function WatcherPage() {
   const [processingAll, setProcessingAll] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
+  const [addPageOpen, setAddPageOpen] = useState(false)
   const [comic, setComic] = useState<ComicEntry | null>(null)
   const [comicThumbUrl, setComicThumbUrl] = useState<string | null>(null)
   const [comicPickerOpen, setComicPickerOpen] = useState(false)
@@ -1095,7 +1096,7 @@ export default function WatcherPage() {
             <button
               type="button"
               className="icon-btn h-9 w-9"
-              onClick={() => galleryRef.current?.click()}
+              onClick={() => setAddPageOpen(true)}
               aria-label={t('watcher.addPage')}
               title={t('watcher.addPage')}
             >
@@ -1264,7 +1265,7 @@ export default function WatcherPage() {
               key={message.id}
               message={message}
               onSuggestion={suggestion}
-              onAttach={() => galleryRef.current?.click()}
+              onAttach={() => setAddPageOpen(true)}
               onRephrase={focusComposer}
             />
           ))}
@@ -1282,7 +1283,7 @@ export default function WatcherPage() {
             <button
               type="button"
               className="icon-btn mb-0.5 h-11 w-11 shrink-0"
-              onClick={() => galleryRef.current?.click()}
+              onClick={() => setAddPageOpen(true)}
               aria-label={t('ask.attach')}
             >
               <Paperclip size={17} />
@@ -1377,6 +1378,40 @@ export default function WatcherPage() {
             }}
           >
             {t('common.save')}
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={addPageOpen}
+        onClose={() => setAddPageOpen(false)}
+        title={t('watcher.addPage')}
+        size="sm"
+      >
+        <p className="text-[12px] leading-relaxed text-mist/60">{t('watcher.addPageHint')}</p>
+        <div className="mt-4 grid gap-2">
+          <button
+            type="button"
+            autoFocus
+            className="btn btn-primary w-full justify-center"
+            onClick={() => {
+              setAddPageOpen(false)
+              cameraRef.current?.click()
+            }}
+          >
+            <Camera size={15} />
+            {t('watcher.take')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary w-full justify-center"
+            onClick={() => {
+              setAddPageOpen(false)
+              galleryRef.current?.click()
+            }}
+          >
+            <ImagePlus size={15} />
+            {t('watcher.chooseGallery')}
           </button>
         </div>
       </Modal>

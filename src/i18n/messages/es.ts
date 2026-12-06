@@ -392,6 +392,8 @@ export const es = {
   'watcher.translationReady': 'Traducción lista',
   'watcher.askAbout': 'Preguntar por esta página',
   'watcher.addPage': 'Añadir página',
+  'watcher.addPageHint': 'Haz una foto de la página que estás leyendo o elige una imagen de la galería.',
+  'watcher.chooseGallery': 'Elegir de la galería',
   'watcher.removePage': 'Quitar página',
   'watcher.page': 'Página {n}',
   'watcher.viewPage': 'Ver página a tamaño completo',
