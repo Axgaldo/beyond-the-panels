@@ -36,7 +36,7 @@ reader's way.
 
 ## 2. Status at a glance
 
-- Version: `2.1.1`.
+- Version: `2.1.2`.
 - Frontend: functional, responsive, PWA-ready, builds successfully; live on
   GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
   GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
@@ -74,6 +74,18 @@ reader's way.
   translation used to render 2,275 px tall, collapsing the thread to 2 px and
   pushing the composer, the bottom nav and the last bubbles off screen. Now the
   thread scrolls, the composer stays pinned and every bubble is reachable.
+- **Cloud sync fix (2026-12-06):** the account sync is now automatic (on
+  sign-in/restore and when the app returns to the foreground or online,
+  throttled to 5 minutes) and runs through `src/cloud/syncAll.ts`, which
+  isolates library, conversations and presets so one failure no longer discards
+  the others. The generic "siempre da error" had two causes: the old action
+  aborted on the first throw, and `setDoc` rejected the form's `undefined`
+  optional comic fields. Fixed with `initializeFirestore({
+  ignoreUndefinedProperties: true })` plus a JSON sanitiser for library writes;
+  cover uploads are best-effort. The Firebase SDK still loads only when a
+  persisted session exists (`hasPersistedFirebaseSession`), so anonymous
+  launches stay fast. Settings keeps a manual "Sincronizar todo" and now shows
+  the actionable error (rules/session/offline/quota).
 - **Direction change (2026-12-02, evening):** the owner wants the app
   **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
   user-friendliness as the top priority. A live audit on the production build

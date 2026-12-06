@@ -33,7 +33,7 @@ export function getFirebase(): Promise<FirebaseBundle> {
     return Promise.reject(new Error('Firebase is not configured in this build.'))
   }
   bundlePromise ??= (async () => {
-    const [{ initializeApp }, { getAuth }, { getFirestore }, { getStorage }] = await Promise.all([
+    const [{ initializeApp }, { getAuth }, { initializeFirestore }, { getStorage }] = await Promise.all([
       import('firebase/app'),
       import('firebase/auth'),
       import('firebase/firestore'),
@@ -50,7 +50,10 @@ export function getFirebase(): Promise<FirebaseBundle> {
     return {
       app,
       auth: getAuth(app),
-      db: getFirestore(app),
+      // Optional fields are deliberately written as `undefined` by the forms
+      // (isbn, notes, series…). Without this, every `setDoc` with such a field
+      // throws "Unsupported field value: undefined" and the whole sync fails.
+      db: initializeFirestore(app, { ignoreUndefinedProperties: true }),
       storage: getStorage(app),
     }
   })()

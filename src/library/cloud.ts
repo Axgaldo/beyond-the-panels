@@ -17,17 +17,30 @@ async function requireUid(): Promise<string> {
   return user.uid
 }
 
+/**
+ * JSON round-trip before writing: drops `undefined` optional fields and turns
+ * class instances into plain maps. Firestore rejects both, and one bad comic
+ * used to abort the whole library sync.
+ */
+function toFirestoreComic(entry: ComicEntry): ComicEntry {
+  return JSON.parse(JSON.stringify(entry)) as ComicEntry
+}
+
 export async function pushComicToCloud(entry: ComicEntry): Promise<void> {
   const uid = await requireUid()
   const { db, storage } = await getFirebase()
   const { doc, setDoc } = await import('firebase/firestore')
-  await setDoc(doc(db, 'users', uid, 'library', entry.id), entry)
+  await setDoc(doc(db, 'users', uid, 'library', entry.id), toFirestoreComic(entry))
   const blob = await getComicCover(entry.id)
   if (blob) {
-    const { ref, uploadBytes } = await import('firebase/storage')
-    await uploadBytes(ref(storage, `users/${uid}/comics/${entry.id}`), blob, {
-      contentType: blob.type || 'image/jpeg',
-    })
+    try {
+      const { ref, uploadBytes } = await import('firebase/storage')
+      await uploadBytes(ref(storage, `users/${uid}/comics/${entry.id}`), blob, {
+        contentType: blob.type || 'image/jpeg',
+      })
+    } catch {
+      // The cover is best effort; the entry itself is already in Firestore.
+    }
   }
 }
 
@@ -86,13 +99,17 @@ export async function syncLibrary(): Promise<{ pulled: number; pushed: number }>
   for (const localEntry of local) {
     const cloudEntry = cloudById.get(localEntry.id)
     if (cloudEntry && (cloudEntry.updatedAt ?? 0) >= (localEntry.updatedAt ?? 0)) continue
-    await setDoc(doc(db, 'users', uid, 'library', localEntry.id), localEntry)
+    await setDoc(doc(db, 'users', uid, 'library', localEntry.id), toFirestoreComic(localEntry))
     pushed++
     const blob = await getComicCover(localEntry.id)
     if (blob) {
-      await uploadBytes(ref(storage, `users/${uid}/comics/${localEntry.id}`), blob, {
-        contentType: blob.type || 'image/jpeg',
-      })
+      try {
+        await uploadBytes(ref(storage, `users/${uid}/comics/${localEntry.id}`), blob, {
+          contentType: blob.type || 'image/jpeg',
+        })
+      } catch {
+        // The cover is optional: retry on a later sync, never block metadata.
+      }
     }
   }
 

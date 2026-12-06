@@ -2,9 +2,13 @@
 
 The app is local-first: without an account everything works and stays in
 IndexedDB. When the build is configured with the Firebase web app AND the
-reader signs in, the comic library mirrors to their private cloud
-(`users/{uid}/library/*` in Firestore, covers in Storage). Conversations and
-presets do not sync yet (§20.3 item 5).
+reader signs in, the comic library, the Watcher conversations (with their page
+photos) and the preset mixes mirror to their private cloud
+(`users/{uid}/library/*`, `users/{uid}/conversations/*`,
+`users/{uid}/audio/presets` in Firestore; covers and page photos in Storage).
+The sync is automatic on sign-in and when the app returns to the foreground;
+Ajustes → Cuenta still has a manual **Sincronizar todo** button and shows the
+last result.
 
 ## 1. Environment
 
@@ -106,12 +110,31 @@ service firebase.storage {
 
 - Local IndexedDB stays what the UI reads; the cloud is a mirror.
 - Saving/deleting a comic with a session open mirrors it (best effort).
-- **Ajustes → Cuenta → Sincronizar biblioteca** merges both ways, newest
-  `updatedAt` wins per comic; covers follow their entry.
+- **Automatic:** signing in (or restoring a session on app start) runs one
+  sync; returning to the app or recovering the network runs another, throttled
+  to one every 5 minutes. The Firebase SDK is only loaded when a persisted
+  session exists, so anonymous launches stay SDK-free.
+- **Ajustes → Cuenta → Sincronizar todo** merges library, conversations and
+  presets sequentially. Each domain is isolated: a failure in one does not
+  discard the others, and the panel shows the first Firebase error code in the
+  message tooltip. `permission-denied` almost always means the rules in steps 3
+  and 4 were not published (or are an older copy).
+- Newest `updatedAt` wins per library entry and per conversation meta; messages
+  are unioned by id. Presets are one last-write-wins document.
+- Optional comic fields (`isbn`, `notes`, `series`…) are written as
+  `undefined` by the form; the Firestore client is initialised with
+  `ignoreUndefinedProperties` and library writes are JSON-sanitised, so they no
+  longer abort the whole sync.
 - Signing out changes nothing locally.
 
 ## 6. Troubleshooting
 
+- **“Firebase rechazó la sincronización” (`permission-denied`)** → paste and
+  publish BOTH rule sets (steps 3 and 4). The subcollection blocks do not
+  cascade: an old rules copy without `conversations`, `audio` or `tombstones`
+  blocks rejects the full sync.
+- **“Sin conexión con Firebase”** → transient; the app retries automatically on
+  the next foreground/online event or from the manual button.
 - Sign-in popup blocked on Pages → check authorized domains (step 2).
 - `auth/unauthorized-domain`, `auth/operation-not-allowed` → provider not
   enabled or domain missing.

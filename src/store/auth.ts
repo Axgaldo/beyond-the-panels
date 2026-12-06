@@ -100,3 +100,17 @@ export const useAuthStore = create<AuthState>()((set) => ({
 export function signedInUser(): AuthUser | null {
   return useAuthStore.getState().user
 }
+
+/**
+ * Cheap check used at startup: Firebase persists its session under
+ * `firebase:authUser:*`. Only when that key exists do we pay for loading the
+ * Auth SDK and start listening — the anonymous app stays SDK-free.
+ */
+export function hasPersistedFirebaseSession(): boolean {
+  if (!isFirebaseConfigured()) return false
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith('firebase:authUser:'))
+  } catch {
+    return false
+  }
+}

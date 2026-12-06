@@ -9,6 +9,8 @@ import { Sigil } from '@/components/Sigil'
 import { ToastViewport } from '@/components/ToastViewport'
 import { useAudioStore } from '@/audio/store'
 import { usePrefsStore } from '@/store/prefs'
+import { hasPersistedFirebaseSession, useAuthStore } from '@/store/auth'
+import { useSyncStore } from '@/store/sync'
 import { useI18n } from '@/i18n'
 
 const HomePage = lazy(() => import('@/pages/HomePage'))
@@ -31,6 +33,8 @@ function PageLoader() {
 export default function App() {
   const initAudio = useAudioStore((state) => state.init)
   const reduceMotion = usePrefsStore((state) => state.reduceMotion)
+  const userId = useAuthStore((state) => state.user?.uid ?? null)
+  const runSync = useSyncStore((state) => state.run)
   const location = useLocation()
 
   useEffect(() => {
@@ -42,6 +46,36 @@ export default function App() {
     }, 1200)
     return () => window.clearTimeout(timer)
   }, [initAudio])
+
+  // An existing account session must be restored even if the reader opens the
+  // app on Home: without this, the Auth listener only started from Settings.
+  // The localStorage check keeps the Firebase SDK out of anonymous launches.
+  useEffect(() => {
+    if (hasPersistedFirebaseSession()) void useAuthStore.getState().initAuth()
+  }, [])
+
+  // Automatic cloud sync: on sign-in/restore, and again when the app comes back
+  // to the foreground or the network returns (the store throttles re-runs).
+  useEffect(() => {
+    if (userId) void runSync('auto')
+    else useSyncStore.getState().reset()
+  }, [userId, runSync])
+
+  useEffect(() => {
+    if (!userId) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void useSyncStore.getState().run('auto')
+    }
+    const onOnline = () => {
+      void useSyncStore.getState().run('auto')
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [userId])
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', reduceMotion)

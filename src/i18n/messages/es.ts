@@ -179,6 +179,14 @@ export const es = {
   'account.syncDoneCount': '{pulled} bajados · {pushed} subidos.',
   'account.syncNone': 'Tu biblioteca ya está sincronizada.',
   'account.syncDoneAll': 'Biblioteca, chats y presets al día.',
+  'account.autoSyncHint':
+    'La biblioteca, los chats y los presets se sincronizan solos al entrar y cuando vuelves a la app.',
+  'account.lastSync': 'Última sincronización: {time}',
+  'account.syncRules':
+    'Firebase rechazó la sincronización. Publica las reglas de Firestore y Storage de docs/FIREBASE_SETUP.md.',
+  'account.syncSession': 'La sesión ha caducado. Vuelve a iniciar sesión.',
+  'account.syncOffline': 'Sin conexión con Firebase. Se reintentará automáticamente.',
+  'account.syncQuota': 'Se agotó la cuota gratuita de Firebase. Se reintentará más tarde.',
   'common.high': 'Alta',
   'common.medium': 'Media',
   'common.low': 'Baja',

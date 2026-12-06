@@ -31,9 +31,7 @@ import { clearAllLocalData, isStorageAvailable } from '@/lib/db'
 import { useI18n, type MessageKey } from '@/i18n'
 import { isFirebaseConfigured } from '@/firebase/client'
 import { useAuthStore } from '@/store/auth'
-import { syncLibrary } from '@/library/cloud'
-import { syncConversations } from '@/watcher/conversationCloud'
-import { syncPresets } from '@/audio/presetCloud'
+import { useSyncStore } from '@/store/sync'
 import { PageHeader } from '@/components/PageHeader'
 import { Modal } from '@/components/Modal'
 import { AudioSlider } from '@/components/AudioSlider'
@@ -82,48 +80,41 @@ export default function SettingsPage() {
   const signInWithEmail = useAuthStore((state) => state.signInWithEmail)
   const signUpWithEmail = useAuthStore((state) => state.signUpWithEmail)
   const signOutFirebase = useAuthStore((state) => state.signOutFirebase)
+  const syncStatus = useSyncStore((state) => state.status)
+  const lastSyncAt = useSyncStore((state) => state.lastSyncAt)
+  const lastSyncResult = useSyncStore((state) => state.lastResult)
+  const runSync = useSyncStore((state) => state.run)
   const [emailInput, setEmailInput] = useState('')
   const [passwordInput, setPasswordInput] = useState('')
   const [signUpMode, setSignUpMode] = useState(false)
-  const [syncing, setSyncing] = useState(false)
-  const [syncResult, setSyncResult] = useState<string | null>(null)
 
   useEffect(() => {
     if (isFirebaseConfigured()) void initAuth()
   }, [initAuth])
 
-  const runSync = async () => {
-    setSyncing(true)
-    setSyncResult(null)
-    try {
-      // Library, chats and presets sync sequentially so their writes never
-      // interleave; every domain reports its own counts and failures are
-      // contained per domain (a broken one does not abort the others).
-      let pulled = 0
-      let pushed = 0
-      const library = await syncLibrary()
-      pulled += library.pulled
-      pushed += library.pushed
-      const conversations = await syncConversations()
-      pulled += conversations.pulled
-      pushed += conversations.pushed
-      const presets = await syncPresets()
-      if (presets.pulled) pulled += 1
-      if (presets.pushed) pushed += 1
-      const total = pulled + pushed
-      setSyncResult(
-        total === 0
-          ? t('account.syncDoneAll')
-          : pulled + pushed === 1
-            ? t('account.syncDoneOne')
-            : t('account.syncDoneCount', { pulled, pushed }),
-      )
-    } catch {
-      setSyncResult(t('errors.syncFailed'))
-    } finally {
-      setSyncing(false)
+  const syncMessage = (() => {
+    if (syncStatus === 'syncing') return t('account.syncWorking')
+    if (lastSyncResult?.errorKey) return t(lastSyncResult.errorKey)
+    if (lastSyncResult) {
+      const total = lastSyncResult.pulled + lastSyncResult.pushed
+      return total === 0
+        ? t('account.syncDoneAll')
+        : total === 1
+          ? t('account.syncDoneOne')
+          : t('account.syncDoneCount', {
+              pulled: lastSyncResult.pulled,
+              pushed: lastSyncResult.pushed,
+            })
     }
-  }
+    if (lastSyncAt) {
+      return t('account.lastSync', {
+        time: new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }).format(
+          lastSyncAt,
+        ),
+      })
+    }
+    return null
+  })()
 
   const masterVolume = useAudioStore((state) => state.masterVolume)
   const muted = useAudioStore((state) => state.muted)
@@ -389,19 +380,31 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between gap-3 border-t border-line/60 pt-3">
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => void runSync()}
-                      disabled={authBusy || syncing}
+                      className="btn btn-primary btn-sm shrink-0"
+                      onClick={() => void runSync('manual')}
+                      disabled={authBusy || syncStatus === 'syncing'}
                     >
-                      {syncing ? <Loader2 size={12} className="animate-spin" /> : <CloudUpload size={12} />}
-                      {syncing ? t('account.syncWorking') : t('account.syncAll')}
+                      {syncStatus === 'syncing' ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : (
+                        <CloudUpload size={12} />
+                      )}
+                      {syncStatus === 'syncing' ? t('account.syncWorking') : t('account.syncAll')}
                     </button>
-                    {syncResult && (
-                      <span className="min-w-0 flex-1 truncate text-right text-[10px] text-mist/60">
-                        {syncResult}
+                    {syncMessage && (
+                      <span
+                        className={`min-w-0 flex-1 text-right text-[10px] leading-snug ${
+                          lastSyncResult?.errorKey ? 'text-rose-200/75' : 'text-mist/60'
+                        }`}
+                        title={lastSyncResult?.errorCode ?? undefined}
+                      >
+                        {syncMessage}
                       </span>
                     )}
                   </div>
+                  <p className="text-[10px] leading-relaxed text-mist/45">
+                    {t('account.autoSyncHint')}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
