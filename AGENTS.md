@@ -36,7 +36,7 @@ reader's way.
 
 ## 2. Status at a glance
 
-- Version: `2.2.0`.
+- Version: `2.2.1`.
 - Frontend: functional, responsive, PWA-ready, builds successfully; live on
   GitHub Pages at <https://axgaldo.github.io/beyond-the-panels/> (Pages source:
   GitHub Actions; repository variable `VITE_WATCHER_API_URL` set; deployment #2
@@ -93,8 +93,9 @@ reader's way.
 - **Display font (2026-12-06):** titles and the brand now use **American
   Captain** (Regular, upright), self-hosted from
   `src/assets/fonts/AmericanCaptain.otf` and precached by the service worker;
-  `@fontsource/bangers` was removed. The rest of the UI stays Inter. See
-  `docs/FONTS.md`.
+  `@fontsource/bangers` was removed. The rest of the UI stays Inter. Every
+  display-font text is forced uppercase because the font's lowercase accented
+  glyphs render badly. See `docs/FONTS.md`.
 - **Direction change (2026-12-02, evening):** the owner wants the app
   **exclusively in Spanish** (UI, chatbot answers, store copy — §18) and
   user-friendliness as the top priority. A live audit on the production build
@@ -541,10 +542,11 @@ named artists or protected themes; personal Marvel tracks remain local-only.
   `.eyebrow`, `.audio-range`, `.ambience-tile`, `.speech-bubble`, `.watcher-zone`,
   `.comic-kicker`, etc.) before inventing new CSS.
 - **Visual system:** flat comic minimalism. American Captain only for display
-  headings, upright (no italics or synthetic oblique); Inter for UI. Soft 1px
-  borders, 16–18px radii, no textures, halftones, sunbursts or hard offset
-  shadows. Yellow and pink are the only loud accents; other colour comes from
-  the ambience artwork.
+  headings, upright (no italics or synthetic oblique) and **always uppercase**
+  (`text-transform`, so lowercase accented glyphs are never used); Inter for UI.
+  Soft 1px borders, 16–18px radii, no textures, halftones, sunbursts or hard
+  offset shadows. Yellow and pink are the only loud accents; other colour comes
+  from the ambience artwork.
 - **Navigation:** desktop top bar (Sound / Watcher); mobile bottom bar with Home /
   Sound / Watcher. The Reading page is gone (`/reading` redirects to `/watcher`).
   Settings is a single header icon; the neuron counter lives in Settings → Usage,

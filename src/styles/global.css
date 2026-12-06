@@ -792,6 +792,7 @@
     font-size: clamp(1.45rem, 3.2vw, 2rem);
     line-height: 1.02;
     text-overflow: ellipsis;
+    text-transform: uppercase;
     white-space: nowrap;
   }
 
@@ -1005,6 +1006,13 @@
 }
 
 @layer utilities {
+  /* American Captain's lowercase accented glyphs are unreliable (e.g. á),
+     while the uppercase ones (Á) render correctly. Every use of the display
+     face is therefore set in capitals, without changing the underlying text. */
+  .font-display {
+    text-transform: uppercase;
+  }
+
   .page-enter {
     animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }

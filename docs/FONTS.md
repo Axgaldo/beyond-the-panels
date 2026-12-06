@@ -5,7 +5,11 @@
 - **File:** `src/assets/fonts/AmericanCaptain.otf` (original name
   `AmericanCaptain-MdEY.otf`, supplied by the owner on 2026-12-06).
 - **Family / style:** `American Captain`, Regular, upright. No italics, no
-  synthetic oblique; the headings are set with `text-transform: uppercase`.
+  synthetic oblique. **All display text is uppercase** via
+  `text-transform: uppercase` on `.font-display` and `.sound-preset-name`:
+  the lowercase accented glyphs (á, é, í, ó, ú, ñ) do not render reliably,
+  while the uppercase ones (Á, É, Í, Ó, Ú, Ñ) do. The underlying strings are
+  unchanged, so copy and screen readers still get normal casing.
 - **Wiring:** `@font-face` in `src/styles/global.css` and the `--font-display`
   token. Vite fingerprints the file under `dist/assets/`, and Workbox precaches
   `.otf` (see `vite.config.ts`), so titles render offline after the first load.
